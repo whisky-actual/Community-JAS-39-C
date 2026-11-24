@@ -179,6 +179,14 @@ join(res.keyCommands,{
 {down = keys.S10SpanScaleDown, name = _('Span Down (S10)'),  category = _('Throttle'), _("SHC")},
 {down = keys.S10SpanScaleUp, name = _('Span Up (S10)'),  category = _('Throttle'), _("SHC")},
 
+{down = keys.S5StageOne, name = _('Prioritze Target (S5 Stage One)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S5StageTwo, name = _('Prioritze Target (S5 Stage Two)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S1PriorityStep, name = _('Target Priority Step (S1)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S11Lock, name = _('Lock (S11)'),  category = _('Throttle'), _("SHC")},
+
+
+
+
 	-- Flightstick
 	{down = keys.stickS3,                            up = keys.stickS3,                                           name = _("Landing Mode / NAV Mode / Aiming Mode (S3)"),       category = _("Stick"),                                    value_down = 1,                                           value_up = 0},
 	{down = keys.stickS4,                            up = keys.stickS4,                                           name = _("Toggle Autopilot Altitude Hold (S4)"),              category = _("Stick"),                                    value_down = 1,                                           value_up = 0},
