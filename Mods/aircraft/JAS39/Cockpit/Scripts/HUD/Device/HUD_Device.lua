@@ -22,12 +22,15 @@ HUD:listen_command(408) -- off Alt hold
 local baseData = get_base_data()
 
 
-local zAScale
 local WRAP_MARGIN = {.55, .625} -- Lower, upper
+
+local prevSelectedWPN
+local ACTimerWPN = 0
 
 
 local M_TO_FT = 3.28083989501312335958
 local M_PER_S_TO_FT_PER_MIN = M_TO_FT * 60
+local M_TO_NMI = .000539956803
 
 
 local HUDRightSideX = get_param_handle("HUDRightSideX")
@@ -47,6 +50,12 @@ local CURRENT_PHASE = get_param_handle("CURRENT_PHASE")
 local LANDING_MODE  = get_param_handle("LANDING_MODE")
 
 local glideSlopeY = get_param_handle("glideSlopeY")
+
+local steerCMDRange = get_param_handle("steerCMDRange")
+
+local WS_DLZ_MIN = get_param_handle("WS_DLZ_MIN")
+local selectedPylon = get_param_handle("selectedPylon")
+local aimingCircleShowWPN = get_param_handle("aimingCircleShowWPN")
 
 
 
@@ -495,7 +504,7 @@ function update()
 
 
 
-	get_param_handle("HUDSidesY"):set(math.max(math.min(math.rad(-1.5), FPMY), math.rad(-11.5)))
+	get_param_handle("HUDSidesY"):set(math.max(math.min(math.rad(-2), FPMY), math.rad(-11.5)))
 
 	local function sidesXLim(sidesY)
 		local x = math.deg(sidesY)
@@ -524,6 +533,51 @@ function update()
 	else
 		glideSlopeY:set(0)
 	end
+
+
+
+	local DLZMax = get_param_handle("WS_DLZ_MAX"):get() * M_TO_NMI * ((((baseData.getBarometricAltitude() * M_TO_FT + 5000) / 50000) + (baseData.getMachNumber() / 2)) / 2)
+	local rangeStickMaxNMI = DLZMax
+	local DLZMin = WS_DLZ_MIN:get() * M_TO_NMI
+	local rangeStickScale = 5
+
+	if get_param_handle("steerCMDType"):get() == 4 then
+		while math.max(steerCMDRange:get(), rangeStickMaxNMI, DLZMin) > rangeStickScale and rangeStickScale < 160 do
+			rangeStickScale = rangeStickScale * 2
+		end
+	else
+		rangeStickScale = 10
+	end
+
+	get_param_handle("rangeStickResolution"):set(rangeStickScale) -- Set so whichever is greater of range and R_max fits inside the stick
+	get_param_handle("rangeStickArrowX"):set(math.min(steerCMDRange:get() / rangeStickScale, 1.002))
+	get_param_handle("rangeStickMax"):set(rangeStickMaxNMI / rangeStickScale)
+	get_param_handle("rangeStickMin"):set(DLZMin / rangeStickScale)
+	-- get_param_handle("rangeStickArrow30s"):set((get_param_handle("steerCMDRangeVel"):get() * 30) / rangeStickScale)
+
+
+	local aimingCircleScale = DLZMax * 2
+	local acDistanceAngle = math.min((steerCMDRange:get() / aimingCircleScale) * 180, 360) -- math.max((steerCMDRange:get() / aimingCircleScale) * 360, 0)
+	get_param_handle("aimingCircleRange"):set(acDistanceAngle)
+	get_param_handle("aimingCircleRangeLower"):set(math.min(acDistanceAngle, 180))
+	get_param_handle("aimingCircleRangeUpper"):set(math.min(360 - acDistanceAngle, 180))
+
+	get_param_handle("aimingCircleMinRange"):set(math.min((DLZMin / aimingCircleScale) * 180, 360))
+
+
+	if prevSelectedWPN ~= selectedPylon:get() then
+		aimingCircleShowWPN:set(1)
+
+		ACTimerWPN = 2
+		prevSelectedWPN = selectedPylon:get()
+	elseif ACTimerWPN >= 0 then
+		aimingCircleShowWPN:set(1)
+
+		ACTimerWPN = ACTimerWPN - updateTimeStep
+	else
+		aimingCircleShowWPN:set(0)
+	end
+	
 
 
 
@@ -564,120 +618,6 @@ function update()
 	
 
 	--[[
-	if get_param_handle("CURRENT_PHASE_STATIONARY"):get() == 1 or get_param_handle("CURRENT_PHASE_PARKED"):get() == 1 or get_param_handle("CURRENT_PHASE_TAXI"):get() == 1 or get_param_handle("CURRENT_PHASE_TGR"):get() == 1 or get_param_handle("CURRENT_PHASE_LR"):get() == 1 then
-		get_param_handle("HUDSidesY"):set((VelVec_y - .06) + ((get_param_handle("velvecY"):get() * 14) * .001) - .014) -- ((get_param_handle("velvecY"):get() * 14) * .001) - .084
-		get_param_handle("HUDSidesX"):set(0)
-		if VelVec_y - .06 < -.225 then
-			FPMHUDY:set(-.225)
-		else
-			FPMHUDY:set(VelVec_y - .06)
-		end
-		FPMHUDX:set(0)
-		FPMLowLim:set(1)
-	elseif get_param_handle("CURRENT_PHASE_ROT"):get() == 1 then
-		if VelVec_y - .06 < -.225 then
-			get_param_handle("HUDSidesY"):set(-.225)
-		elseif VelVec_y > -.005 then
-			get_param_handle("HUDSidesY"):set(-.005)
-		else
-			get_param_handle("HUDSidesY"):set((VelVec_y - .06) + ((get_param_handle("velvecY"):get() * 14) * .001) - .014)
-		end
-		get_param_handle("HUDSidesX"):set(0)
-		if VelVec_y - .06 < -.225 then
-			FPMHUDY:set(-.225) -- 8aoa ska det vara.
-		else
-			FPMHUDY:set(VelVec_y - .06)
-		end
-		FPMHUDX:set(0)
-	else
-		if HUD_CUR_AOA:get() >= 14.5 then -- idk what I did here.
-			FPMLowLim:set(1)
-			FPMHUDY:set(math.rad(-14.5))
-			get_param_handle("HUDSidesY"):set(math.rad(-14.5))
-		elseif HUD_CUR_AOA:get() <= -4.5 then
-			FPMUpLim:set(1)
-			FPMHUDY:set(math.rad(4.5))
-		else
-			FPMLowLim:set(0)
-			FPMUpLim:set(0)
-			FPMHUDY:set(VelVec_y)
-			get_param_handle("HUDSidesY"):set(VelVec_y)
-		end
-		if VelVec_x <= -.16 then
-			FPMHUDX:set(-.16)
-		elseif VelVec_x >= .16 then
-			FPMHUDX:set(.16)
-		else
-			FPMHUDX:set(VelVec_x)
-		end
-
-		-- FPMHUDY:set(math.rad(-15))
-
-
-
-		if VelVec_y >= -.036 then
-			if VelVec_x < 0 then
-				if VelVec_x < (-.06 - ((VelVec_y * .45) * -1)) then
-					get_param_handle("HUDSidesX"):set((-.06 - ((VelVec_y * .45) * -1)))
-				else
-					get_param_handle("HUDSidesX"):set(VelVec_x)
-				end
-			elseif VelVec_x > 0 then
-				if VelVec_x > (.05 - (VelVec_y * .45)) then
-					get_param_handle("HUDSidesX"):set((.03 - (VelVec_y * .45))) -- .025
-				else
-					get_param_handle("HUDSidesX"):set(VelVec_x)
-				end
-			end
-		elseif VelVec_y < -.036 and VelVec_y >= -.08 then
-			if VelVec_x < 0 then
-				if VelVec_x < (-.06 - (VelVec_y * .2)) then      -- - (VelVec_y * .3)
-					get_param_handle("HUDSidesX"):set((-.06 - (VelVec_y * .2))) --- .065 ---.068
-				else
-					get_param_handle("HUDSidesX"):set(VelVec_x)
-				end
-			elseif VelVec_x > 0 then
-				if VelVec_x > (.06 - (VelVec_y * .2)) then      -- - (VelVec_y * .3)
-					get_param_handle("HUDSidesX"):set((.06 - (VelVec_y * .2))) --- .065 ---.068
-				else
-					get_param_handle("HUDSidesX"):set(VelVec_x)
-				end
-			end
-		elseif VelVec_y < -.08 and get_param_handle("HUDSidesY"):get() > -.175 then
-			if VelVec_x < 0 then
-				if VelVec_x < (-.08 - (VelVec_y * .45)) then
-					get_param_handle("HUDSidesX"):set((-.08 - (VelVec_y * .45)))
-				else
-					get_param_handle("HUDSidesX"):set(VelVec_x)
-				end
-			elseif VelVec_x > 0 then
-				if VelVec_x > (.085 - ((VelVec_y * .45) * -1)) then
-					get_param_handle("HUDSidesX"):set((.085 - ((VelVec_y * .45) * -1)))
-				else
-					get_param_handle("HUDSidesX"):set(VelVec_x)
-				end
-			end
-		elseif get_param_handle("HUDSidesY"):get() <= -.225 then
-			if VelVec_x < -.013 then
-				get_param_handle("HUDSidesX"):set(-.013)
-			elseif VelVec_x > .014 then
-				get_param_handle("HUDSidesX"):set(.014)
-			else
-				get_param_handle("HUDSidesX"):set(VelVec_x)
-			end
-		end
-	end
-
-	-- if get_param_handle("weaponsMode"):get() == 3 and get_param_handle("RADAR_MODE"):get() == 3 then
-	-- FPMHUDY:set(-get_param_handle("GunPiperElev"):get())
-	-- FPMHUDX:set(get_param_handle("GunPiperAz"):get())
-	-- end
-
-
-	-- get_param_handle("TEST_PITCHER"):set(math.cos(ROLL_HUD:get()) * (pitchRad:get() + FPMHUDY:get()))
-
-	-- get_param_handle("TEST_ROLLER"):set(math.sin(ROLL_HUD:get()) * (pitchRad:get() + FPMHUDY:get()))
-
 	if (get_param_handle("PULLUPQUE"):get() + (math.rad(20) * 1000)) - (FPMHUDY:get() * 10) < -130 then
 		get_param_handle("HUD_PULLUPQUE"):set(-130)
 	else

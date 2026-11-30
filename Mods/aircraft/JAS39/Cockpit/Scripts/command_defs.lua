@@ -669,6 +669,10 @@ keys = {
 	stickS5Down = __custom_counter(),
 	stickS5Left = __custom_counter(),
 	stickS5Right = __custom_counter(),
+	stickS6Up = __custom_counter(),
+	stickS6Down = __custom_counter(),
+	stickS6Left = __custom_counter(),
+	stickS6Right = __custom_counter(),
 	stickS10 = __custom_counter()
 
 

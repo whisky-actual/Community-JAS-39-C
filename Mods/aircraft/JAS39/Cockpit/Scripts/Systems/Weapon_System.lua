@@ -21,6 +21,10 @@ WS:listen_command(keys.stickS5Up)
 WS:listen_command(keys.stickS5Down)
 WS:listen_command(keys.stickS5Left)
 WS:listen_command(keys.stickS5Right)
+WS:listen_command(keys.stickS6Up)
+WS:listen_command(keys.stickS6Down)
+WS:listen_command(keys.stickS6Left)
+WS:listen_command(keys.stickS6Right)
 WS:listen_command(deviceCommands.MASS) -- MASS switch, -1 = Safe, 1 = Live, 0 = Standby
 WS:listen_command(keys.MASSLive)
 WS:listen_command(keys.MASSStby)
@@ -36,8 +40,13 @@ local triggerSafe = get_param_handle("triggerSafe")
 
 local primaryMode = get_param_handle("primaryMode") -- Primary modes: 1 = A/A, 2 = A/S, 3 = RCE
 local weaponsMode = get_param_handle("weaponsMode") -- holds a wTypes value: AA = 1, dogfight = 2, gun = 3, AS = 4 (0 = NAV)
+local aimingMode = get_param_handle("aimingMode")
+local aimingModeText = get_param_handle("aimingModeText")
 local LANDING_MODE = get_param_handle("LANDING_MODE")
+local RADAR_MODE = get_param_handle("RADAR_MODE")
 
+local WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH = get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH")
+local WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION = get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION")
 
 
 local baseData = get_base_data()
@@ -48,6 +57,7 @@ local M_TO_FT = 3.28083989501312335958
 
 local pylonOrder      = {"p1L", "p1R", "p2L", "p2R", "p3L", "p3R", "FLIR", "p4", "p5", "ELINT", "EWS39"}
 local pylonInfo       = {}
+local pylonInfoCurrent = {}
 local selectedStation = -1          -- 0-based station index, -1 = nothing selected, GUN_PYLON = gun
 local GUN_PYLON       = #pylonOrder -- virtual station for the gun, one past the last real station
 
@@ -74,6 +84,8 @@ local triggerSafeState = 0
 local trigger = false
 local gunFiring = false
 
+local IRSeekerMode = 1 -- 1: Follow steerCMD, 2: Uncage, 3: Boresight
+
 
 
 --- Sets ParamHandle `ammoCount` to the current count of ammunition in the gun.
@@ -87,7 +99,7 @@ local function updateAmmoCount()
 end
 
 -- TODO: 
--- local variable to store for the weight of each pylon, to then calculate the weight of the aircraft for the roll fix.
+-- local variable to store for the weight of each pylon, to then calculate the weight of the aircraft for the roll fix. Also include fuel weight
 --- Updates table `pylonInfo` with the data from each pylon, such as type and weapon count.
 local function updatePylonInfo()
 	for i, name in ipairs(pylonOrder) do
@@ -115,13 +127,11 @@ end
 --- @param mode integer wTypes mode to get the weapon's priority in.
 --- @return integer|nil priority
 local function getPriority(pylon, mode)
-	for _, m in ipairs(pylon.modes) do
-		if m[1] == mode then
-			return m[2]
-		end
+	if pylon.modes[1] == mode then
+		return pylon.modes[2]
+	else
+		return nil
 	end
-
-	return nil
 end
 
 --- Returns the selectable entries for the given `mode`, in the order they are cycled through.
@@ -219,6 +229,10 @@ local function selectMode(newPrimary, newWeapons)
 		LANDING_MODE:set(0)
 	end
 
+	if newWeapons == wTypes.dogfight or newWeapons == wTypes.gun or newWeapons == wTypes.AS then
+		aimingMode:set(1)
+	end
+
 	updatePylonInfo()
 	selectFrom(newWeapons, same and selectedStation or -1, true)
 end
@@ -229,7 +243,7 @@ local function selectPylon(pylon)
 	updatePylonInfo()
 
 	if pylonInfo[pylonOrder[pylon]].count > 0 then
-		local mainWPNMode = pylonInfo[pylonOrder[pylon]].modes[1][1]
+		local mainWPNMode = pylonInfo[pylonOrder[pylon]].modes[1]
 
 		primaryMode:set((mainWPNMode == 1 or mainWPNMode == 2) and 1 or 2)
 		weaponsMode:set(mainWPNMode)
@@ -269,13 +283,17 @@ function post_initialize()
 end
 
 function update()
+	pylonInfoCurrent = pylonInfo[pylonOrder[selectedStation + 1]]
+
 	if selectedStation > -1 then
 		printButBetter("p: " .. (pylonOrder[selectedStation + 1] or "gun"), "selected pylon")
 	end
 
-	if get_param_handle("WS_IR_MISSILE_LOCK"):get() == 0 then
-		get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH"):set(-get_param_handle("RADAR_STT_AZIMUTH"):get())
-		get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION"):set(get_param_handle("RADAR_STT_ELEVATION"):get())
+	if pylonInfoCurrent.modes[1] == wTypes.dogfight then
+		if IRSeekerMode == 1 then
+			WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH:set(-get_param_handle("RADAR_STT_AZIMUTH"):get())
+			WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION:set(get_param_handle("RADAR_STT_ELEVATION"):get())
+		end
 	end
 
 	if ASModeClock then
@@ -293,6 +311,19 @@ function update()
 	if trigger and selectedStation == GUN_PYLON then updateAmmoCount() end
 
 	get_param_handle("trigger"):set(trigger and 1 or 0)
+
+	if weaponsMode:get() ~= -1 then
+		if pylonInfoCurrent.modes[1] == wTypes.AA then
+			if get_param_handle("steerCMDType"):get() ~= 4 then
+				aimingModeText:set("VISU")
+			else
+				aimingModeText:set(0)
+				WS:set_target_range(get_param_handle("steerCMDRange"):get() * 1852)
+			end
+		else
+			aimingModeText:set(0)
+		end
+	end
 end
 
 function SetCommand(command, value)
@@ -355,8 +386,9 @@ function SetCommand(command, value)
 			LANDING_MODE:set(LANDING_MODE:get() == 0 and 1 or 0)
 		elseif weaponsMode:get() ~= -1 and triggerSafeState == 0 then
 			selectMode(primaryMode:get(), wTypes.none)
+			aimingMode:set(0)
 		elseif weaponsMode:get() ~= -1 and triggerSafeState == 1 then
-			get_param_handle("aimingMode"):set(1)
+			aimingMode:set(1)
 		end
 	end
 
@@ -372,6 +404,7 @@ function SetCommand(command, value)
 		-- Only IR and Gun selectable with S5Left, no BVR. First select an IR/no wpn, then on another push go to gun
 		-- Only BVR missiles selectable with S5Up, no gun or IR.
 		-- Gun and IR should start aiming mode if a weapon is available.
+		-- Add keybinds to keyboard
 		if command ~= keys.stickS5Down then
 			ASModeClock = false -- Any other mode button cancels a pending A/S switch
 			ASModeClockTime = 0
@@ -389,5 +422,21 @@ function SetCommand(command, value)
 	elseif mode and value == 0 and command == keys.stickS5Down and ASModeClock == true then
 		ASModeClock = false
 		ASModeClockTime = 0
+	end
+
+
+
+	if command == keys.stickS6Down and value == 1 then
+		if pylonInfoCurrent.modes[1] == wTypes.dogfight then
+			IRSeekerMode = IRSeekerMode ~= 2 and 2 or 1
+		end
+	end
+
+	if command == keys.stickS6Up and value == 1 then
+		if pylonInfoCurrent.modes[1] == wTypes.dogfight then
+			IRSeekerMode = IRSeekerMode ~= 3 and 3 or 1
+			WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH:set(0)
+			WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION:set(0)
+		end
 	end
 end

@@ -1,3 +1,131 @@
+addHUDMeshPoly(
+	"Trigger_Cross", nil, {45}, "HUD_Base", nil, nil, {"trigger"}, {{ctrl.compareNum, 0, 1}},
+	{{-.5, -110}, {.5, -110}, {-.5, 110}, {.5, 110}, {-110, -.5}, {-110, .5}, {110, -.5}, {110, .5}}, {0, 1, 2, 3, 2, 1, 4, 5, 6, 7, 6, 5}
+)
+
+
+
+-- TODO:
+-- Make the TD boxes limited.
+for i = 1, 10 do
+	local sfx
+	local prioritySTR
+	local params
+	local controllers
+
+	if i < 10 then
+		sfx = "_0" .. i .. "_"
+	else
+		sfx = "_" .. i .. "_"
+	end
+
+	prioritySTR = "PRIORITY_CONTACT" .. sfx
+
+	params = {"NumberOfPriorityTargets", "rollRad", prioritySTR .. "HUDAz", prioritySTR .. "HUDEl"}
+	controllers = {{ctrl.inRange, 0, i - .1, 10.1}, {ctrl.rotate, 1, 1}, {ctrl.moveX, 2, mult}, {ctrl.moveY, 3, mult}}
+
+
+	if i == 1 then
+		addHUDSimpleLine(prioritySTR .. "_TD", nil, nil, "HUD_Base", nil, nil, params, controllers, nil, {{-5}, {-5, 5}, {5, 5}, {5}})
+	else
+		addHUDSimple(prioritySTR .. "_TD_Base", nil, nil, "HUD_Base", nil, nil, params, controllers)
+
+		addHUDSimpleLine(
+			prioritySTR .. "_TD_Upper", nil, nil, prioritySTR .. "_TD_Base", nil, nil, nil, nil, nil,
+			{{-5, 2.5}, {5, 2.5}, {2.5, 2.5}, {2.5, -2.5}}
+		)
+		addHUDSimpleLine(
+			prioritySTR .. "_TD_Lower", nil, nil, prioritySTR .. "_TD_Base", nil, nil, nil, nil, nil,
+			{{5, -2.5}, {-5, -2.5}, {-2.5, -2.5}, {-2.5, 2.5}}
+		)
+	end
+end
+
+
+addHUDSimple(
+	"IR_Seeker_Base", nil, nil, "HUD_Base", nil, nil, {"WS_IR_MISSILE_TARGET_AZIMUTH", "WS_IR_MISSILE_TARGET_ELEVATION"},
+	{{ctrl.moveX, 0, mult}, {ctrl.moveY, 1, mult}}
+)
+addHUDSimpleLine(
+	"IR_Seeker_Icon", nil, nil, "IR_Seeker_Base", hcr.rw, nil, {"rollRad"}, {{ctrl.rotate, 0, 1}}, nil,
+	{{-5, 0}, {-3, -6.25}, {3, -6.25}, {5, 0}}
+)
+
+
+
+-- TODO:
+-- Chanegt he range readout to be RXXX, or R XX, or R  X. Not RX
+addHUDSimple(
+	"Text_Bar", {0, -d2Mr(14) + 5}, nil, "HUD_Base", nil, nil, {"HUDTextBarState", "HUDTextBarUp"},
+	{{ctrl.compareNum, 0, 1}, {ctrl.moveY, 1, .175}}
+)
+
+addHUDTextParam("Aiming_Mode_Text", {-145}, "Text_Bar", nil, nil, nil, nil, "aimingModeText", nil, {"%s"})
+
+-- addHUDText("Landing_Mode_Ind", {-138}, "Text_Bar", nil, nil, {"LANDING_MODE"}, {{ctrl.compareNum, 0, 1}}, "L")
+
+addHUDTextParam("SteerCMD_WP", {-40}, "Text_Bar", nil, nil, {"steerCMDType"}, {{ctrl.inRange, 0, 0, 3}}, "nextWPName", align.LC, {"%s"})
+
+addHUDText("Radar_Guidance_Ind", {-40}, "Text_Bar", nil, nil, {"steerCMDType"}, {{ctrl.compareNum, 0, 4}}, "RDR", align.LC)
+addHUDText("Radar_Search_Ind", {35}, "Radar_Guidance_Ind", nil, nil, {"RADAR_MODE"}, {{ctrl.compareNum, 0, 1}}, "LP")
+addHUDText("Radar_STT_Ind", {35}, "Radar_Guidance_Ind", nil, nil, {"RADAR_MODE"}, {{ctrl.compareNum, 0, 3}}, "ST")
+
+addHUDTextParam(
+	"SteerCMD_Range_U10", {50}, "Text_Bar", nil, nil, {"steerCMDRange"}, {{ctrl.inRange, 0, 0, 9.9}}, "steerCMDRange", align.LC,
+	{"R%.1f"}
+)
+addHUDTextParam(
+	"SteerCMD_Range_O10", {50}, "Text_Bar", nil, nil, {"steerCMDRange"}, {{ctrl.inRange, 0, 9.9, 999}}, "steerCMDRange", align.LC,
+	{"R%.0f"}
+)
+
+addHUDTextParam(
+	nil, {130}, "Text_Bar", nil, nil, {"selectedPylon"}, {{ctrl.inRange, 0, -.9, 10.9}}, "selectedPylonName",
+	nil, {"%s"}
+)
+addHUDText(nil, {145}, "Text_Bar", nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "G   ", align.RC)
+addHUDTextParam(nil, {145}, "Text_Bar", nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "ammoCount", align.RC)
+
+
+
+-- TODO:
+-- Fix arrows are weird.
+-- Fix getting hid behind masks, it's because the parent of GCW_Base is FPM_Vertical_Fin, which is defined after the heading mask etc (making it hide)
+addHUDSimple(
+	"GCW_Base", nil, nil, "FPM_Vertical_Fin", nil, nil, {"rollRad", "PULLUPQUE", "CURRENT_PHASE"},
+	{{ctrl.rotate, 0, 1}, {ctrl.moveY, 1, -.0004}, {ctrl.inRange, 2, 5.9, 9.9}}
+)
+local GCWLeftGround = addHUDSimpleLine(
+	nil, nil, nil, "GCW_Base", nil, nil, {"GROUNDSYMB"}, {{ctrl.compareNum, 0, 0}}, nil,
+	{{-54, 4.2}, {-54, 0}, {-33.17, 0}}
+)
+copyElement(GCWLeftGround, {"vertices"}, {{{12.25, 0}, {-12.25, 0}}})
+copyElement(GCWLeftGround, {"vertices"}, {{{54, 4.2}, {54, 0}, {33.17, 0}}})
+local GCWLeftLeft = copyElement(
+	GCWLeftGround, {"element_params", "controllers", "vertices"},
+	{{"HUDBrightness", "GROUNDSYMB", "PULLUPQUE", "PULLMORE"}, {{ctrl.opacity, 0}, {ctrl.compareNum, 1, 0}, {ctrl.inRange, 2, -10000, 0}, {ctrl.inRange, 3, -.99, .5}}, {{54, 4.2}, {54, 0}, {33.17, 0}}}
+)
+copyElement(GCWLeftLeft, {"vertices"}, {{{-47, 40}, {-47, 4.2}, {-33.17, 4.2}}})
+copyElement(GCWLeftLeft, {"vertices"}, {{{12.25, 4.2}, {-12.25, 4.2}}})
+copyElement(GCWLeftLeft, {"vertices"}, {{{47, 40}, {47, 4.2}, {33.17, 4.2}}})
+copyElement(GCWLeftLeft, {"vertices"}, {{{54, 40}, {54, 4.2}}})
+local GCWLeftArrow = copyElement(
+	GCWLeftLeft, {"init_pos", "element_params", "controllers", "vertices"},
+	{
+		{0,                 -2}, {"HUDBrightness", "GROUNDSYMB", "PULLUPQUE", "PULLMORE"},
+		{{ctrl.opacity, 0}, {ctrl.compareNum, 1, 0}, {ctrl.inRange, 2, -10000, 0}, {ctrl.moveY, 2, -.00001}, {ctrl.inRange, 3, -.99, .5}}, {{-56, 35}, {-5.5, 50}, {-45, 35}, {-56, 35}}
+	}
+)
+copyElement(GCWLeftArrow, {"vertices"}, {{{56, 35}, {5.5, 50}, {45, 35}, {56, 35}}})
+
+
+
+
+
+
+
+
+
 -- TODO:
 -- Make the Moving_Sides move smoother than FPM, sagging behind
 addHUDSimple("Moving_Sides", nil, nil, "HUD_Base", nil, nil, {"HUDSidesX", "HUDSidesY"}, {{ctrl.moveX, 0, mult}, {ctrl.moveY, 1, mult}})
@@ -97,7 +225,7 @@ addHUDText("Mach_Comma", {13.07}, "Mach_M", nil, nil, {"machDecimals"}, {{ctrl.i
 addHUDTextParam("Mach_Dec_Readout", {3}, "Mach_Comma", nil, nil, nil, nil, "machDecimals", align.LC, {"%.0f"})
 
 addHUDText(
-	"GS_GS", {-17, -64}, "Left_Side", nil, nil, {"weaponsMode", "CURRENT_PHASE"}, {{ctrl.compareNum, 0, -1}, {ctrl.inRange, 1, 6.9, 8.9}},
+	"GS_GS", {-17, -64}, "Left_Side", nil, nil, {"aimingMode", "CURRENT_PHASE"}, {{ctrl.compareNum, 0, 0}, {ctrl.inRange, 1, 6.9, 8.9}},
 	"GS"
 )
 addHUDTextParam("GS_Readout", {30.5}, "GS_GS", nil, nil, nil, nil, "txtGS", align.RC)
@@ -240,7 +368,10 @@ addHUDText( -- Such a bad way to fix it, but hey, it works.
 -- TODO:
 -- Check if vert lines are the correct size
 -- Lift up the lines so the arrow touches the bottom of them.
-local headingTapeWidth = d2Mr(5.5) / 2
+-- Add gimbal symbology
+-- Make it actually 1:5 to scale with the world
+-- Change so it shows heading of steerCMD
+local headingScaleWidth = d2Mr(5.5) / 2
 local headingScaleMaskHeight = (d2Mr(1.175) + speedTapeWidth / 2) / 2
 
 addHUDSimple(
@@ -250,7 +381,7 @@ addHUDSimple(
 
 addHUDMeshPoly(
 	"Hdg_Scale_Mask", {0, -speedTapeWidth / 4}, nil, "Heading_Scale_Base", hcr.inc, HUDLvls.mask, nil,
-	nil, {{-headingTapeWidth, -headingScaleMaskHeight}, {headingTapeWidth, -headingScaleMaskHeight}, {headingTapeWidth, headingScaleMaskHeight}, {-headingTapeWidth, headingScaleMaskHeight}},
+	nil, {{-headingScaleWidth, -headingScaleMaskHeight}, {headingScaleWidth, -headingScaleMaskHeight}, {headingScaleWidth, headingScaleMaskHeight}, {-headingScaleWidth, headingScaleMaskHeight}},
 	{0, 1, 2, 0, 2, 3}, materials.HUDMask, true
 )
 
@@ -297,7 +428,7 @@ addHUDSimpleLine(
 
 addHUDSimple(
 	"Hdg_Scale_POI_Base", {0, (-headingScaleMaskHeight + speedTapeWidth / 2) - (speedTapeWidth / 2) * 1.5}, nil, "Hdg_Scale_Moving_Base", nil, nil,
-	{"CURRENT_PHASE", "nextWPHeadingClampedHUD"}, {{ctrl.inRange, 0, 6.9, 8.9}, {ctrl.moveX, 1, .00193735}}
+	{"CURRENT_PHASE", "steerCMDHUDHeadingScale"}, {{ctrl.inRange, 0, 6.9, 8.9}, {ctrl.moveX, 1, .00193735}}
 )
 
 for i = -1, 1 do
@@ -314,13 +445,73 @@ for i = -1, 1 do
 end
 
 
-addHUDText("Hdg_Mode_T", {headingTapeWidth + 8, 5}, "Heading_Scale_Base", nil, nil, {"headingMode"}, {{ctrl.compareNum, 0, 1}}, "T")
-addHUDText("Hdg_Mode_M", {-headingTapeWidth - 8, 5}, "Heading_Scale_Base", nil, nil, {"headingMode"}, {{ctrl.compareNum, 0, 2}}, "M")
+addHUDText("Hdg_Mode_T", {headingScaleWidth + 8, 5}, "Heading_Scale_Base", nil, nil, {"headingMode"}, {{ctrl.compareNum, 0, 1}}, "T")
+addHUDText("Hdg_Mode_M", {-headingScaleWidth - 8, 5}, "Heading_Scale_Base", nil, nil, {"headingMode"}, {{ctrl.compareNum, 0, 2}}, "M")
+
+
+
+-- TODO:
+-- Make arrow lines (doesn't really work with the current radar filter)
+-- Make better DLZ
+local rangeStickWidth = d2Mr(5) / 2
+local rangeStickHeight = 5
+local rangeStickMaskWidth = rangeStickWidth * 1.2
+local rangeStickMaskHeight = headingScaleMaskHeight * 1.1
+
+addHUDSimple(
+	"Range_Stick_Base", {0, -d2Mr(3)}, nil, "Moving_Sides", nil, nil, {"aimingMode", "steerCMDType"},
+	{{ctrl.compareNum, 0, 0}, {ctrl.inRange, 1, 0, 9}}
+)
+
+addHUDMeshPoly(
+	"RS_Mask", {2, -1.25}, nil, "Range_Stick_Base", hcr.inc, HUDLvls.mask, nil,
+	nil, {{-rangeStickMaskWidth, -rangeStickMaskHeight}, {rangeStickMaskWidth, -rangeStickMaskHeight}, {rangeStickMaskWidth, rangeStickMaskHeight}, {-rangeStickMaskWidth, rangeStickMaskHeight}},
+	{0, 1, 2, 0, 2, 3}, materials.HUDMask, true
+)
+
+addHUDSimpleLine(
+	"RS_Line", nil, nil, "Range_Stick_Base", nil, HUDLvls.mask, nil, nil, nil,
+	{{-rangeStickWidth, -rangeStickHeight}, {-rangeStickWidth, rangeStickHeight}, {-rangeStickWidth, 0}, {0}, {0, rangeStickHeight / 2}, {0}, {rangeStickWidth}}
+)
+addHUDSimpleLine(
+	"RS_Is_Radar", {.5}, nil, "RS_Line", nil, HUDLvls.mask, {"steerCMDType"}, {{ctrl.compareNum, 0, 4}}, nil,
+	{{-rangeStickWidth, -rangeStickHeight}, {-(rangeStickWidth + 6), -rangeStickHeight}, {-(rangeStickWidth + 6), rangeStickHeight}, {-rangeStickWidth, rangeStickHeight}}
+)
+
+addHUDSimpleLine(
+	"RS_Min_Range", {-rangeStickWidth - .5}, nil, "RS_Is_Radar", nil, HUDLvls.mask, {"weaponsMode", "rangeStickMin"},
+	{{ctrl.inRange, 0, -.9, 4.1}, {ctrl.moveX, 1, rangeStickWidth * .0006 * 2}}, nil, {{0}, {0, -rangeStickHeight}, {rangeStickHeight / 2, -rangeStickHeight}}
+)
+-- addHUDSimpleLine(
+-- "RS_Recommended_Range", {-rangeStickWidth}, nil, "RS_Line", nil, HUDLvls.mask, {"rangeStickArrowX"}, {{ctrl.moveX, 0, rangeStickWidth * .0006 * 2}}, nil,
+-- {{0}, {0, -rangeStickHeight}, {-rangeStickHeight / 2, -rangeStickHeight}, {rangeStickHeight / 2, -rangeStickHeight}}
+-- )
+addHUDSimpleLine(
+	"RS_Max_Range", {-rangeStickWidth - .5}, nil, "RS_Is_Radar", nil, HUDLvls.mask, {"weaponsMode", "rangeStickMax"},
+	{{ctrl.inRange, 0, -.9, 4.1}, {ctrl.moveX, 1, rangeStickWidth * .0006 * 2}}, nil, {{0}, {0, -rangeStickHeight}, {-rangeStickHeight / 2, -rangeStickHeight}}
+)
+
+addHUDSimpleLine(
+	"RS_Arrow", {-rangeStickWidth, .5}, nil, "RS_Line", hcr.rw, HUDLvls.mask, {"rangeStickArrowX"}, {{ctrl.moveX, 0, rangeStickWidth * .0006 * 2}}, nil,
+	{{-3.25, speedTapeWidth / 2}, {0}, {3.25, speedTapeWidth / 2}}
+)
+addHUDSimpleLine(
+	"RS_Arrow_Friendly", {0, speedTapeWidth / 2 - .4}, nil, "RS_Arrow", nil, HUDLvls.mask, {"PRIORITY_CONTACT_01_FRIENDLY"}, {{ctrl.compareNum, 0, 1}}, nil,
+	{{-3.25}, {0, speedTapeWidth / 2}, {3.25}}
+)
+-- addHUDSimpleLine(
+-- "RS_Arrow_30s_Positive", {-3.25 + .5, speedTapeWidth / 2 - .25}, nil, "RS_Arrow", hcr.rw, HUDLvls.mask, {"rangeStickArrow30s", "ONE"},
+-- {{ctrl.setPoint, 0, 0, 1, -rangeStickWidth * .0006 * 2, 0}}
+-- )
+
+addHUDTextParam("RS_Resolution", {rangeStickWidth, -11}, "RS_Line", nil, HUDLvls.mask, nil, nil, "rangeStickResolution")
+
+-- addHUDText("RS_Range", {-13.5, -10}, "RS_Line", nil, HUDLvls.mask, nil, nil, "R")
 
 
 
 addHUDSimple("Flight_Path_Vector", nil, nil, "HUD_Base", nil, nil, {"FPMHUDY", "FPMHUDX"}, {{ctrl.moveY, 0, mult}, {ctrl.moveX, 1, mult}})
--- TODO: 
+-- TODO:
 -- Make the code for the wings nicer.
 addHUDMeshPoly(
 	"FPM_Horizontal_Wings_Unlimited", nil, nil, "Flight_Path_Vector", nil, nil, {"CURRENT_PHASE", "FPMLimited", "aimingMode"},
@@ -350,20 +541,25 @@ addHUDTextParam(
 )
 
 
+
+local acRadius = 35
+
 addHUDCircle(
-	"Aiming_Circle_Middle", nil, nil, "Flight_Path_Vector", nil, nil, {"aimingMode"}, {{ctrl.inRange, 0, .9, 9.1}}, .5,
+	"Aiming_Circle_Middle", nil, nil, "Flight_Path_Vector", nil, nil, {"aimingMode"}, {{ctrl.inRange, 0, .9, 9.1}}, .7,
 	0, 360, 8
 )
 
+addHUDSimple("AC_Tactical_Info_Base", nil, nil, "Aiming_Circle_Middle", nil, nil, {"steerCMDType"}, {{ctrl.compareNum, 0, 4}})
+
 for i = 0, 360, 30 do
-	local radius = 35
 	local angle = math.rad(i + 90)
 
 	-- TODO:
-	-- Make the circle change radius if aiming mode is whatever that aiming mode is for the gun.
+	-- Make the circle change acRadius if aiming mode is whatever that aiming mode is for the gun.
+	-- Fix the dots dissapearing behind the circle mask, it's beacuse they don't share the same parent.
 	addHUDCircle(
-		"AC_Dot_" .. i, {radius * math.cos(angle), radius * math.sin(angle)}, nil, "Aiming_Circle_Middle", nil, nil, nil, nil,
-		.5, 0, 360, 8
+		"AC_Dot_" .. i, {acRadius * math.cos(angle), acRadius * math.sin(angle)}, nil, "Aiming_Circle_Middle", nil, nil, nil, nil,
+		.7, 0, 360, 8
 	)
 
 	if i == 90 then
@@ -373,15 +569,73 @@ for i = 0, 360, 30 do
 	end
 end
 
-local startAngle = math.rad(180)
-addHUDSimpleLine("AC_Min_Range", {35 * math.cos(startAngle), 35 * math.sin(startAngle)}, {-90}, "Aiming_Circle_Middle", nil, nil, nil, nil, nil, {{0, -1}, {0, -4.8}, {2.5, -4.8}})
+addHUDSimpleLine("AC_Radar_Ranging", {0, acRadius + 20}, nil, "AC_Tactical_Info_Base", nil, nil, nil, nil, nil, {{0, -7.5}, {0, 7.5}})
+-- addHUDSimpleLine("AC_Aspect_Arrow", nil, nil, "AC_Radar_Ranging", nil, nil, nil, nil, nil, {{0}, {10}})
+-- addHUDSimpleLine("AC_Aspect_Arrow_Tip", nil, nil, "AC_Aspect_Arrow", nil, nil, nil, nil, nil, {{7.5, 2}, {10}, {7.5, -2}})
 
--- HUD_Aiming_Circle_Range_R = add_text_hud("R", 40, 0, "Text_Bar", "Gripen_Font_green", HUD_Normal_Size)
--- HUD_Aiming_Circle_Range_R.element_params = {"HUDBrightness", "RADAR_STT_RANGE_NM"}
--- HUD_Aiming_Circle_Range_R.controllers    = {{ctrl.opacity,0}, {ctrl.inRange,1, 0, 999}}
--- HUD_Aiming_Circle_Range                = add_text_hud_param(45, 0, "HUDBrightness", "RADAR_STT_RANGE_NM", "%.1f", "Text_Bar", HUD_Normal_Size, "Gripen_Font_green", "LeftCenter")
--- HUD_Aiming_Circle_Range.element_params = {"HUDBrightness", "RADAR_STT_RANGE_NM"}
--- HUD_Aiming_Circle_Range.controllers    = {{ctrl.opacity,0}, {ctrl.inRange,1, 0, 999}, {ctrl.text,1}}
+
+addHUDSimpleLine(
+	"AC_Min_Range", nil, nil, "AC_Tactical_Info_Base", nil, nil, {"aimingCircleMinRange"},
+	{{ctrl.rotate, 0, math.rad(1)}}, nil, {{-acRadius}, {-(acRadius + 5)}, {-(acRadius + 5), -2.5}}
+)
+-- get_param_handle("aimingCircleRecRange"):set(180)
+-- addHUDSimpleLine(
+	-- "AC_Recommended_Range", nil, nil, "AC_Tactical_Info_Base", nil, nil, {"aimingCircleRecRange"},
+	-- {{ctrl.rotate, 0, math.rad(1)}}, nil, {{-acRadius}, {-(acRadius + 5)}, {-(acRadius + 5), -2.5}, {-(acRadius + 5), 2.5}}
+-- )
+
+
+addHUDSimple("Ac_Distance_Index_Base", nil, nil, "AC_Tactical_Info_Base", nil, nil, {"aimingCircleRange"}, {{ctrl.rotate, 0, math.rad(1)}})
+addHUDSimpleLine(
+	"AC_Distance_Index", {-(acRadius - .5)}, nil, "Ac_Distance_Index_Base", nil, nil, nil, nil, nil,
+	{{speedTapeWidth / 2, 3.25}, {0}, {speedTapeWidth / 2, -3.25}}
+)
+addHUDSimpleLine(
+	"AC_Distance_Index_Friend", {-.425}, nil, "AC_Distance_Index", nil, nil, {"PRIORITY_CONTACT_01_FRIENDLY"}, {{ctrl.compareNum, 0, 1}}, nil,
+	{{speedTapeWidth / 2, 3.25}, {speedTapeWidth - .25}, {speedTapeWidth / 2, -3.25}}
+)
+
+addHUDCircle(
+	"AC_Distance_Circle_Mask_Lower", nil, {90, 0, 180}, "AC_Tactical_Info_Base", hcr.rw, HUDLvls.mask, {"aimingCircleRangeLower"}, {{ctrl.rotate, 0, -math.rad(1)}},
+	acRadius + .6, acRadius - .6, 180, 25, materials.HUDMask, true
+)
+addHUDCircle(
+	"AC_Distance_Circle_Lower", nil, {-90, 0, 180}, "AC_Tactical_Info_Base", nil, HUDLvls.mask, nil, nil, acRadius + .5, acRadius - .5, 180,
+	25
+)
+
+addHUDCircle(
+	"AC_Distance_Circle_Mask_Upper", nil, {90, 0, 180}, "AC_Tactical_Info_Base", hcr.rw, HUDLvls.mask2, {"aimingCircleRangeUpper"}, {{ctrl.rotate, 0, math.rad(1)}},
+	acRadius + .6, acRadius - .6, 180, 25, materials.HUDMask, true
+)
+addHUDCircle(
+	"AC_Distance_Circle_Upper", nil, {90, 0, 180}, "AC_Tactical_Info_Base", nil, HUDLvls.mask2, nil, nil, acRadius + .5, acRadius - .5, 180,
+	25
+)
+
+
+addHUDSimple("AC_Text_Section_Base", {0, -acRadius - 20}, nil, "Aiming_Circle_Middle")
+addHUDTextParam(
+	"AC_Target_Range_U10", nil, "AC_Text_Section_Base", nil, nil, {"steerCMDType", "steerCMDRange"}, {{ctrl.inRange, 0, 2.9, 4.1}, {ctrl.inRange, 1, 0, 9.9}},
+	"steerCMDRange", nil, {"%.1f"}
+)
+addHUDTextParam(
+	"AC_Target_Range_O10", nil, "AC_Text_Section_Base", nil, nil, {"steerCMDType", "steerCMDRange"}, {{ctrl.inRange, 0, 2.9, 4.1}, {ctrl.inRange, 1, 9.9, 999}},
+	"steerCMDRange"
+)
+
+addHUDTextParam(
+	nil, {-20, -12}, "AC_Text_Section_Base", nil, nil, {"aimingCircleShowWPN", "selectedPylon"}, {{ctrl.compareNum, 0, 1}, {ctrl.inRange, 1, -.9, 10.9}},
+	"selectedPylonName", nil, {"%s"}
+)
+addHUDText(nil, {-5, -12}, "AC_Text_Section_Base", nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "G   ", align.RC)
+addHUDTextParam(nil, {-5, -12}, "AC_Text_Section_Base", nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "ammoCount", align.RC)
+
+addHUDText("AC_SAFE_Ind", {20, -12}, "AC_Text_Section_Base", nil, nil, {"triggerSafe"}, {{ctrl.compareNum, 0, 0}}, "SAFE")
+
+addHUDText("AC_LOCK_Ind", {-20, -12 * 2}, "AC_Text_Section_Base", nil, nil, {"WS_IR_MISSILE_LOCK"}, {{ctrl.compareNum, 0, 1}}, "LOCK") -- Not there in the real aircraft, temporary until we have IR growling sounds.
+
+
 --[[
 local aimingCircleLeftGunLine = addHUDSimpleLine(
 	nil, nil, nil, aimingCircle, nil, nil, {"weaponsMode", "rollRad"},
@@ -392,48 +646,6 @@ copyElement(
 	aimingCircleLeftGunLine, {"parent_element", "element_params", "controllers"}, {"HUD_Base", {"HUDBrightness", "weaponsMode", "WS_GUN_PIPER_AZIMUTH", "WS_GUN_PIPER_ELEVATION", "FPMHUDY", "FPMHUDX"},
 		{{ctrl.opacity, 0}, {ctrl.compareNum, 1, 3}, {ctrl.setPoint, 0, 5, 4, mult, mult}, {ctrl.setPoint, 1, 2, 3, mult, mult}}}
 )
-
-
-
-get_param_handle("RADAR_STT_RANGE_CARROT_RANGE"):set(.6)
-for i = 0, 999, 1 do
-	addHUDCircle(nil, nil, {90, 180}, aimingCircle, nil, nil, {"RADAR_STT_RANGE_CARROT_RANGE"}, {{ctrl.inRange, 0, (i - 1) / 180, i / 180}}, 41 - 5, 39.1 - 5, i, 186)
-end
-
-addHUDSimple(
-	"Aiming_Circle_Carret_Range", nil, {-90}, aimingCircle, nil, nil, {"RADAR_STT_RANGE_CARROT_RANGE"},
-	{{ctrl.rotate, 0, math.rad(360) / 2}}
-)
-copyElement(
-	aimingCircleMinRange, {"init_pos", "init_rot", "vertices"}, {
-		{0}, {0},
-		{
-			{-2 + (35 * math.sin(math.rad(180))), 7 + (35 * math.cos(math.rad(180)))}, {0 + (35 * math.sin(math.rad(180))), 2.1 + (35 * math.cos(math.rad(180)))},
-			{2 + (35 * math.sin(math.rad(180))),  7 + (35 * math.cos(math.rad(180)))}
-		}
-	}
-)
-
-local innerOuterRange = 163
-local angleIORange = math.rad(180 + innerOuterRange)
-copyElement(
-	aimingCircleMinRange, {"init_pos", "init_rot", "vertices"}, {{35 * math.cos(angleIORange), 35 * math.sin(angleIORange)}, {-90 + innerOuterRange}, {
-		{0, -1}, {0, -4.8}, {-2.5, -4.8}, {2.5, -4.8}
-	}}
-)
-
-addHUDTextParam(
-	nil, {0, -65}, aimingCircle, nil, nil, {"RADAR_STT_RANGE_NM"}, {{ctrl.inRange, 0, 0, 999}}, "RADAR_STT_RANGE_NM",
-	nil, {"%.1f"}
-)
-addHUDText(nil, {25, -80}, aimingCircle, nil, nil, {"triggerSafe"}, {{ctrl.compareNum, 0, 0}}, "SAFE")
-
-addHUDTextParam(
-	nil, {-25, -80}, aimingCircle, nil, nil, {"selectedPylon"}, {{ctrl.inRange, 0, -.9, 10.9}}, "selectedPylonName",
-	nil, {"%s"}
-)
-addHUDText(nil, {-10, -80}, aimingCircle, nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "G   ", align.RC)
-addHUDTextParam(nil, {-10, -80}, aimingCircle, nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "ammoCount", align.RC)
 --]]
 
 
@@ -454,17 +666,17 @@ for i = -1, 1, 2 do
 
 
 	addHUDSimpleLine(
-		"Ap_Alt_Half_Box_" .. i, {66 * i}, nil, "Autopilot_Altitude_Half_Boxes_Base", nil, nil, {"AutoPilotMode"}, {{ctrl.compareNum, 0, -2}},
+		"Ap_Alt_Half_Box_" .. i, {horizonGap * i}, nil, "Autopilot_Altitude_Half_Boxes_Base", nil, nil, {"AutoPilotMode"}, {{ctrl.compareNum, 0, -2}},
 		nil, {{0}, {apAltBoxesW * i}, {apAltBoxesW * i, -apAltBoxesH}, {0, -apAltBoxesH}}
 	)
 	addHUDSimpleLine(
-		"Ap_Alt_Box_" .. i, {66 * i}, nil, "HUD_Pitch", nil, nil, {"AutoPilotMode"}, {{ctrl.compareNum, 0, 2}},
+		"Ap_Alt_Box_" .. i, {horizonGap * i}, nil, "HUD_Pitch", nil, nil, {"AutoPilotMode"}, {{ctrl.compareNum, 0, 2}},
 		nil, {{apAltBoxesW}, {-apAltBoxesW}, {-apAltBoxesW, -apAltBoxesH}, {apAltBoxesW, -apAltBoxesH}, {apAltBoxesW}}
 	)
 
 
 	-- TODO:
-	-- Add dot in the middle of the glideslope 
+	-- Add dot in the middle of the glideslope
 	-- Make the glideslope follow the FPM, not X-AX
 	-- Correct size relative to FPM size (make a var for horizontal size of FPM)
 	addHUDSimpleLine(
@@ -504,28 +716,21 @@ addHUDText(
 
 
 -- copyElement(
-	-- aimingCircleLeftGunLine, {"parent_element", "element_params", "controllers", "vertices"}, {
-		-- "HUD_Base",
-		-- {"HUDBrightness", "RADAR_MODE", "RADAR_STT_ELEVATION", "RADAR_STT_AZIMUTH", "rollRad"}, {{ctrl.opacity, 0}, {ctrl.compareNum, 1, 3}, {ctrl.moveY, 2, mult}, {ctrl.moveX, 3, mult}, {ctrl.rotate, 4, 1}},
-		-- {{-6, 2},         {-6, 8},      {6, 8},                {6, 2}}
-	-- }
+-- aimingCircleLeftGunLine, {"parent_element", "element_params", "controllers", "vertices"}, {
+-- "HUD_Base",
+-- {"HUDBrightness", "RADAR_MODE", "RADAR_STT_ELEVATION", "RADAR_STT_AZIMUTH", "rollRad"}, {{ctrl.opacity, 0}, {ctrl.compareNum, 1, 3}, {ctrl.moveY, 2, mult}, {ctrl.moveX, 3, mult}, {ctrl.rotate, 4, 1}},
+-- {{-6, 2},         {-6, 8},      {6, 8},                {6, 2}}
+-- }
 -- )
 
-addHUDSimpleLine( -- TODO: Fix
-	nil, nil, nil, "HUD_Base", hcr.rw, nil, {"rollRad", "WS_IR_MISSILE_TARGET_AZIMUTH", "WS_IR_MISSILE_TARGET_ELEVATION"},
-	{{ctrl.rotate, 0, 0}, {ctrl.moveX, 1, mult}, {ctrl.moveY, 2, mult}}, nil, {{-5, 0}, {-3, -6.25}, {3, -6.25}, {5, 0}}
-)
-addHUDSimpleLine( -- TODO: Fix
-	nil, nil, nil, "HUD_Base", hcr.rw, nil, {"rollRad", "WS_IR_MISSILE_TARGET_AZIMUTH", "WS_IR_MISSILE_TARGET_ELEVATION"},
-	{{ctrl.rotate, 0, 0}, {ctrl.moveX, 1, mult}, {ctrl.moveY, 2, mult}}, nil, {{0, -5}, {0, 5}}
-)
 
 
 
-addHUDMeshPoly(
-	"Trigger_X", {0, -57.5}, {45}, "Moving_Sides", nil, nil, {"trigger"}, {{ctrl.compareNum, 0, 1}},
-	{{-.5, -110}, {.5, -110}, {-.5, 110}, {.5, 110}, {-110, -.5}, {-110, .5}, {110, -.5}, {110, .5}}, {0, 1, 2, 3, 2, 1, 4, 5, 6, 7, 6, 5}
-)
+
+
+
+
+
 
 
 
@@ -548,24 +753,6 @@ addHUDMeshPoly(
 
 
 
-addHUDSimple(
-	"Text_Bar", {0, -d2Mr(15) + 5}, nil, "HUD_Base", nil, nil, {"HUDTextBarState", "HUDTextBarUp"},
-	{{ctrl.compareNum, 0, 1}, {ctrl.moveY, 1, .175}}
-)
-
-addHUDText("Landing_Mode_Ind", {-138}, "Text_Bar", nil, nil, {"LANDING_MODE"}, {{ctrl.compareNum, 0, 1}}, "L")
-
-addHUDText("Radar_Guidance_Ind", {-20}, "Text_Bar", nil, nil, {"RADAR_MODE"}, {{ctrl.inRange, 0, .9, 3.1}}, "RDR")
-addHUDText("Radar_Search_Ind", {25}, "Radar_Guidance_Ind", nil, nil, {"RADAR_MODE"}, {{ctrl.compareNum, 0, 1}}, "LP")
-addHUDText("Radar_STT_Ind", {25}, "Radar_Guidance_Ind", nil, nil, {"RADAR_MODE"}, {{ctrl.inRange, 0, 1.9, 3.1}}, "ST")
-
-
-addHUDTextParam(
-	nil, {100}, "Text_Bar", nil, nil, {"selectedPylon"}, {{ctrl.inRange, 0, -.9, 10.9}}, "selectedPylonName",
-	nil, {"%s"}
-)
-addHUDText(nil, {115}, "Text_Bar", nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "G   ", align.RC)
-addHUDTextParam(nil, {115}, "Text_Bar", nil, nil, {"selectedPylon"}, {{ctrl.compareNum, 0, 11}}, "ammoCount", align.RC)
 
 
 
@@ -618,32 +805,7 @@ addHUDText("Declutted_G_G", {-.81 * fov2MilRad, -305.9}, "HUD_Base", nil, nil, {
 
 
 
-addHUDSimple(
-	"GCW_Base", nil, nil, "FPM_Vertical_Fin", hcr.decIf, HUDLvls.mask, {"rollRad", "PULLUPQUE", "CURRENT_PHASE"},
-	{{ctrl.rotate, 0, 1}, {ctrl.moveY, 1, -.0004}, {ctrl.inRange, 2, 5.9, 9.9}}
-)
-local GCWLeftGround = addHUDSimpleLine(
-	nil, nil, nil, "GCW_Base", nil, nil, {"GROUNDSYMB"}, {{ctrl.compareNum, 0, 0}}, nil,
-	{{-54, 4.2}, {-54, 0}, {-33.17, 0}}
-)
-copyElement(GCWLeftGround, {"vertices"}, {{{12.25, 0}, {-12.25, 0}}})
-copyElement(GCWLeftGround, {"vertices"}, {{{54, 4.2}, {54, 0}, {33.17, 0}}})
-local GCWLeftLeft = copyElement(
-	GCWLeftGround, {"element_params", "controllers", "vertices"},
-	{{"HUDBrightness", "GROUNDSYMB", "PULLUPQUE", "PULLMORE"}, {{ctrl.opacity, 0}, {ctrl.compareNum, 1, 0}, {ctrl.inRange, 2, -10000, 0}, {ctrl.inRange, 3, -.99, .5}}, {{54, 4.2}, {54, 0}, {33.17, 0}}}
-)
-copyElement(GCWLeftLeft, {"vertices"}, {{{-47, 40}, {-47, 4.2}, {-33.17, 4.2}}})
-copyElement(GCWLeftLeft, {"vertices"}, {{{12.25, 4.2}, {-12.25, 4.2}}})
-copyElement(GCWLeftLeft, {"vertices"}, {{{47, 40}, {47, 4.2}, {33.17, 4.2}}})
-copyElement(GCWLeftLeft, {"vertices"}, {{{54, 40}, {54, 4.2}}})
-local GCWLeftArrow = copyElement(
-	GCWLeftLeft, {"init_pos", "element_params", "controllers", "vertices"},
-	{
-		{0,                 -2}, {"HUDBrightness", "GROUNDSYMB", "PULLUPQUE", "PULLMORE"},
-		{{ctrl.opacity, 0}, {ctrl.compareNum, 1, 0}, {ctrl.inRange, 2, -10000, 0}, {ctrl.moveY, 2, -.00001}, {ctrl.inRange, 3, -.99, .5}}, {{-56, 35}, {-5.5, 50}, {-45, 35}, {-56, 35}}
-	}
-)
-copyElement(GCWLeftArrow, {"vertices"}, {{{56, 35}, {5.5, 50}, {45, 35}, {56, 35}}})
+
 
 
 

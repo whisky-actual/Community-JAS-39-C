@@ -31,7 +31,7 @@ HUDStrdefs = { -- Font size (vertical_size, horizontal_size, horizontal_spacing,
 	half                    = {.005, .005, 0, 0},
 	whenYouCantFindTheDigit = {.1, .1, 0, 0},
 	hundreds                = {.0042, .0042, 0, 0},
-	seventyseven            = {.77 * .007, .77 * .007, -.001, 0}
+	seventyseven            = {.004, .005, -.001, 0}
 }
 
 

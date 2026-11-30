@@ -906,8 +906,8 @@ local function createThreatContact(n)
 	) -- .002225 / 2
 
 	addRDTextParam(
-		nil, {0, -.04}, nil, "Radar_Contact_Enemy" .. i, hcr.rw, nil, {filteredSTR .. "FRIENDLY", filteredSTR .. "altK"},
-		{{ctrl.changeColor, 0, 0, 1, 0.0116122451797439, 0.00856812561806931}, {ctrl.text, 1}}, filteredSTR .. "altK", nil, {"%.0f"}, strdefs["half"],
+		nil, {0, -.04}, nil, "Radar_Contact_Enemy" .. i, hcr.rw, nil, {filteredSTR .. "FRIENDLY"},
+		{{ctrl.changeColor, 0, 0, 1, 0.0116122451797439, 0.00856812561806931}}, filteredSTR .. "altK", nil, {"%.0f"}, strdefs["half"],
 		newFonts["MFD_MFDDayYellow"]
 	)
 end
@@ -989,15 +989,15 @@ local function createPrioContact(n)
 	) -- .002225 / 2
 
 	addRDTextParam(
-		nil, {0, -.04}, nil, "Radar_Contact_Priority" .. i, hcr.rw, nil, {filteredSTR .. "FRIENDLY", filteredSTR .. "altK"},
-		{{ctrl.changeColor, 0, 0, 1, 0.0116122451797439, 0.00856812561806931}, {ctrl.text, 1}}, filteredSTR .. "altK", nil, {"%.0f"}, strdefs["half"],
+		nil, {0, -.04}, nil, "Radar_Contact_Priority" .. i, hcr.rw, nil, {filteredSTR .. "FRIENDLY"},
+		{{ctrl.changeColor, 0, 0, 1, 0.0116122451797439, 0.00856812561806931}}, filteredSTR .. "altK", nil, {"%.0f"}, strdefs["half"],
 		newFonts["MFD_MFDDayYellow"]
 	)
 
 	-- the priority number (1-4)
 	addRDTextParam(
-		nil, {.045, .045}, nil, "Radar_Contact_Priority" .. i, hcr.rw, nil, {filteredSTR .. "FRIENDLY", filteredSTR .. "priority"},
-		{{ctrl.changeColor, 0, 0, 1, 0.0116122451797439, 0.00856812561806931}, {ctrl.text, 1}}, filteredSTR .. "priority", nil, {"%.0f"}, strdefs["half"],
+		nil, {.045, .045}, nil, "Radar_Contact_Priority" .. i, hcr.rw, nil, {filteredSTR .. "FRIENDLY"},
+		{{ctrl.changeColor, 0, 0, 1, 0.0116122451797439, 0.00856812561806931}}, filteredSTR .. "priority", nil, {"%.0f"}, strdefs["half"],
 		newFonts["MFD_MFDDayYellow"]
 	)
 end
