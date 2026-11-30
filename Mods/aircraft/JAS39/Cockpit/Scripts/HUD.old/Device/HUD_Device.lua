@@ -33,11 +33,11 @@ local ALTITUDE_HUD = get_param_handle("ALTITUDE_HUD")
 local headingMode = get_param_handle("headingMode")
 
 
-local velVecHUDY  = get_param_handle("velVecHUDY")
-local velVecHUDX  = get_param_handle("velVecHUDX")
+local FPMHUDY  = get_param_handle("FPMHUDY")
+local FPMHUDX  = get_param_handle("FPMHUDX")
 
-local VV_LimitedLower = get_param_handle("VV_LimitedLower")
-local VV_LimitedUpper = get_param_handle("VV_LimitedUpper")
+local FPMLowLim = get_param_handle("FPMLowLim")
+local FPMUpLim = get_param_handle("FPMUpLim")
 
 
 
@@ -113,19 +113,19 @@ function update()
  local VelVec_x = math.rad(sensor_data.getAngleOfSlide())
  local VelVec_y = -sensor_data.getAngleOfAttack() 
 
-        velVecHUDY:set(VelVec_y * (1.08))
+        FPMHUDY:set(VelVec_y * (1.08))
 
         if VelVec_x > -0.247 and VelVec_x < 0.247 then
-                velVecHUDX:set(VelVec_x)        
+                FPMHUDX:set(VelVec_x)        
         end
 
-        if velVecHUDY:get() < -0.26 then
-                VV_LimitedLower:set(1)
-        elseif velVecHUDY:get() > 0.125 then
-                VV_LimitedUpper:set(1)
+        if FPMHUDY:get() < -0.26 then
+                FPMLowLim:set(1)
+        elseif FPMHUDY:get() > 0.125 then
+                FPMUpLim:set(1)
         else 
-                VV_LimitedLower:set(0)
-                VV_LimitedUpper:set(0)
+                FPMLowLim:set(0)
+                FPMUpLim:set(0)
         end
 
 
