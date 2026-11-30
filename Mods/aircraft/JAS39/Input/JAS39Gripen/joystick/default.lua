@@ -180,9 +180,21 @@ join(res.keyCommands,{
 {down = keys.S10SpanScaleUp, name = _('Span Up (S10)'),  category = _('Throttle'), _("SHC")},
 
 {down = keys.S5StageOne, name = _('Prioritze Target (S5 Stage One)'),  category = _('Throttle'), _("SHC")},
-{down = keys.S5StageTwo, name = _('Prioritze Target (S5 Stage Two)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S5StageTwo, name = _('Deprioritze Target (S5 Stage Two)'),  category = _('Throttle'), _("SHC")},
+
 {down = keys.S1PriorityStep, name = _('Target Priority Step (S1)'),  category = _('Throttle'), _("SHC")},
+
 {down = keys.S11Lock, name = _('Lock (S11)'),  category = _('Throttle'), _("SHC")},
+
+{down = keys.S3RadarElevationUp, name = _('Radar Elevation Up (S3)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S3RadarElevationDown, name = _('Radar Elevation Down (S3)'),  category = _('Throttle'), _("SHC")},
+
+{down = keys.S8RadarWidth, name = _('Radar Scan Width (S8)'),  category = _('Throttle'), _("SHC")},
+
+{down = keys.S2DogfightUp, name = _('ACM Vertical Scan (S2 Up)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S2DogfightDown, name = _('BVR Radar mode (S2 Down)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S2DogfightLeft, name = _('ACM Horizontal Scan (S2 Left)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S2DogfightRight, name = _('ACM HUD Scan (S2 Right)'),  category = _('Throttle'), _("SHC")},
 
 
 

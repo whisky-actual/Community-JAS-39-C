@@ -1,6 +1,58 @@
 dofile(LockOn_Options.script_path .. "command_defs.lua")
 dofile(LockOn_Options.script_path .. "utils.lua")
 local lock = 0
+
+-- ============================================================
+-- RADAR SCAN SETTINGS (plain variables, change the numbers to taste)
+-- ============================================================
+
+-- BVR (ACMmode 0). S8 steps through these scan widths (total degrees, left to right)
+local bvrWidthSteps = {60, 30, 120}
+local bvrStartWidth = 120               -- what the radar starts on, one of the widths above
+local scanFollowMargin = 2              -- degrees. When the cursor gets this close to the edge of a narrow scan zone, the zone follows it
+local elevationStep = 0.5                -- degrees per press of S3
+local scanAzSign = -1                    -- if the scan zone moves the wrong way when you move the cursor, set this to -1
+local sttScanWidth = 5                 -- degrees. Scan width shown (RadarWidthRatio) while the radar is in STT. RadarScanAngle follows the STT target
+local sttScanHalfHeight = 2.5            -- degrees. In STT the scan zone is this much up and down (+-) around the STT target's elevation
+local sttElevationIsRelative = false      -- true: RADAR_STT_ELEVATION is measured from where the antenna points. false: it is already measured from the horizon
+
+-- ACM modes. width / height = how big the scan box is (total degrees).
+-- azimuthOffset / elevationOffset = where the MIDDLE of the box points, in degrees from straight ahead (azimuth + is right, elevation + is up).
+-- pitchStabilized / bankStabilized = true keeps the box level with the horizon, false fixes it to the aircraft.
+local acmRangeNM = 10                   -- max range in every ACM mode
+local acmAutoLock = true                -- lock the first target seen in an ACM mode
+
+-- ACMmode 1: vertical scan
+local acmVerticalWidth = 10
+local acmVerticalHeight = 60
+local acmVerticalAzimuthOffset = 0
+local acmVerticalElevationOffset = 30 
+local acmVerticalPitchStabilized = false
+local acmVerticalBankStabilized = false
+
+-- ACMmode 2: horizontal scan
+local acmHorizontalWidth = 120
+local acmHorizontalHeight = 10
+local acmHorizontalAzimuthOffset = 0
+local acmHorizontalElevationOffset = 0
+local acmHorizontalPitchStabilized = true
+local acmHorizontalBankStabilized = false
+
+-- ACMmode 3: HUD scan
+local acmHudWidth = 28
+local acmHudHeight = 20
+local acmHudAzimuthOffset = 0
+local acmHudElevationOffset = -5       
+local acmHudPitchStabilized = false
+local acmHudBankStabilized = false
+
+-- Lock safety. If the radar is still "attempting lock" after this long it is sent back to search.
+local lockTimeoutSeconds = 0.5
+local unlockStepSeconds = 0.3           -- how long to wait for the radar to go back to search before trying the next way of making it
+local unlockCommand = 100               -- sent to the radar to drop a lock
+local unlockMayPowerCycle = true        -- last resort: switch the radar off and on again
+
+local hideBeyondScopeRange = true       -- contacts past the max range of the scope disappear
 --[[
 -- Path to your DLL files folder
 local dll_path = LockOn_Options.script_path:gsub("([^/]+/[^/]+/)$", "") .. "bin/" -- gsub removes "Cockpit\Script\" from the end
@@ -227,6 +279,8 @@ for n = 1, MAX_FILTERED do
 		refX = 0,          -- where the last speed measurement started (metres)
 		refZ = 0,
 		refT = 0,          -- and when (filterClock)
+		inScope = true,    -- false while the track is past the max range of the scope
+		spawnClock = 0,    -- when the track was first seen
 
 		-- needed by processContact(), same as the raw contacts
 		selfAltFt = 0,
@@ -254,6 +308,9 @@ local velocityMaxInterval = 8     -- a measurement spanning more than this many 
 local velocityMaxSpeed = 1200     -- m/s, a measurement faster than this is thrown away(this needs change)
 local filterClock = 0.5             -- seconds, only used to time the speed measurements
 local filterDebug = false         -- true: print the track count once a second
+local filterSelfX, filterSelfZ = 0, 0   -- your own position, kept so the priority targets can work out their bearing
+local ingestMaxRange = math.huge        -- radar returns further than this (metres) are ignored. The ACM modes set it to 10 nm
+local rearmPlots = false                -- set after everything is cleared: the first time the radar is searching again, whatever it shows counts as a new return
 
 
 
@@ -361,6 +418,13 @@ function post_initialize()
 	simpleRadar:listen_command(keys.S5StageTwo) -- takes a targets priority
 	simpleRadar:listen_command(keys.S1PriorityStep) -- cycles through the priority targets
 	simpleRadar:listen_command(keys.S11Lock) -- locks priority target, STT for now
+	simpleRadar:listen_command(keys.S8RadarWidth) -- steps the scan width
+	simpleRadar:listen_command(keys.S3RadarElevationUp) -- scan zone up
+	simpleRadar:listen_command(keys.S3RadarElevationDown) -- scan zone down
+	simpleRadar:listen_command(keys.S2DogfightUp)
+	simpleRadar:listen_command(keys.S2DogfightDown)
+	simpleRadar:listen_command(keys.S2DogfightLeft)
+	simpleRadar:listen_command(keys.S2DogfightRight)
 	
 	-- print_message_to_user("Radar - INIT")
 
@@ -382,7 +446,6 @@ local Cursor_X = get_param_handle("Cursor_X")
 local Cursor_Y = get_param_handle("Cursor_Y")
 local scpsize = 1.6 / 2
 local scopeHalfExtent = 0.8
-local roll = get_param_handle("BASE_SENSOR_ROLL"):get()
 local snappedContactIndex = nil
 local snapGate = 0.05
 
@@ -466,6 +529,7 @@ end
 -- Each group has the same params as a filtered contact (AZIMUTH, RANGE, BSX, BSY, NCTR, WORLDX, ...) plus
 --   priority - the group's number (1..N), 0 for an empty group
 --   FRESH    - 1 while the group holds a target
+--   HUDAz    - relative direction in degrees (- left, + right)
 -- NumberOfPriorityTargets says how many groups are in use.
 -- ============================================================
 
@@ -496,6 +560,10 @@ for k = 1, MAX_PRIORITY do
 		pt[name] = get_param_handle(prioritySTR .. name)
 	end
 	pt.priority = get_param_handle(prioritySTR .. "priority")
+	pt.bearing = get_param_handle(prioritySTR .. "bearing")   -- true bearing to the target, degrees 0-360
+	pt.mach = get_param_handle(prioritySTR .. "mach")         -- Mach number x 100 (0.2 = 20, 1.01 = 101)
+	pt.rangeNM = get_param_handle(prioritySTR .. "rangeNM")   -- range in nautical miles, rounded
+	pt.HUDAz = get_param_handle(prioritySTR .. "HUDAz")       -- relative direction in degrees (- left, + right)
 
 	priorityTargets[k] = pt
 end
@@ -549,7 +617,7 @@ local function trackUnderCursor()
 	for n = 1, MAX_FILTERED do
 		local ft = filteredContacts[n]
 
-		if ft.active then
+		if ft.active and ft.inScope then
 			local dx = cx - ft.BSX:get()
 			local dy = cy - ft.BSY:get()
 			local d = math.sqrt(dx * dx + dy * dy)
@@ -689,11 +757,32 @@ local function updatePriorityTargets(dt)
 			end
 
 			pt.priority:set(k)
+
+			-- true bearing from you to the target (0 = north, clockwise): your compass heading plus the target's
+			-- azimuth relative to your nose (+ is right, so a target 20 degrees left is heading - 20)
+			pt.bearing:set((get_param_handle("HEADING"):get() + math.deg(ft.AZIMUTH:get())) % 360)
+
+			-- relative azimuth in degrees (- is left, + is right)
+			local relDeg = (math.deg(ft.AZIMUTH:get()) + 180) % 360 - 180
+			pt.HUDAz:set(relDeg)
+
+			-- range in nautical miles, rounded
+			pt.rangeNM:set(math.floor(ft.RANGE:get() * M_TO_NMI + 0.5))
+
+			-- Mach x 100: the track's speed over the speed of sound at its (estimated) altitude
+			local speed = math.sqrt(ft.vx * ft.vx + ft.vy * ft.vy + ft.vz * ft.vz)
+			local altM = math.max(0, math.min(20000, ft.alt:get() / M_TO_FT))
+			local temp = (altM <= 11000) and (288.15 - 0.0065 * altM) or 216.65
+			pt.mach:set(math.floor(speed / math.sqrt(1.4 * 287.05 * temp) * 100 + 0.5))
 		else
 			pt.FRESH:set(0)
 			pt.isFresh:set(0)
 			pt.TIME:set(-1)
 			pt.priority:set(0)
+			pt.bearing:set(0)
+			pt.HUDAz:set(0)
+			pt.mach:set(0)
+			pt.rangeNM:set(0)
 		end
 	end
 
@@ -969,6 +1058,8 @@ local function spawnTrack(p)
 			ft.selfPitch = 0
 			ft.prevTime = 11
 			ft.gen = ft.gen + 1
+			ft.spawnClock = filterClock
+			ft.inScope = true
 
 			-- no speed known yet, it's measured from the next returns
 			ft.vx = 0
@@ -1131,6 +1222,7 @@ local function updateFilteredContacts()
 	local dt = updateTimeStep
 
 	filterClock = filterClock + dt
+	filterSelfX, filterSelfZ = selfX, selfZ
 	updateHeadingSign(selfX, selfZ, baseData.getHeading(), dt)
 	local hdg = baseData.getHeading() * hdgSign
 
@@ -1164,9 +1256,16 @@ local function updateFilteredContacts()
 		local rng = c.RANGE:get()
 
 		local changed = az ~= c.fPrevAz or el ~= c.fPrevEl or rng ~= c.fPrevRange
-		c.fPrevAz, c.fPrevEl, c.fPrevRange = az, el, rng
 
-		if searching and changed and c.TIME:get() >= 0 and rng > 0 then
+		if rearmPlots and searching then
+			changed = true -- first look after a clear: whatever the radar shows now counts as a new return
+		end
+
+		if searching or not rearmPlots then
+			c.fPrevAz, c.fPrevEl, c.fPrevRange = az, el, rng
+		end
+
+		if searching and changed and c.TIME:get() >= 0 and rng > 0 and rng <= ingestMaxRange then
 			local wx, wz = relativeToWorld(az, el, rng, selfX, selfZ, hdg)
 
 			plots[#plots + 1] = {
@@ -1175,6 +1274,11 @@ local function updateFilteredContacts()
 				track = nil, dist = math.huge
 			}
 		end
+	end
+
+
+	if rearmPlots and searching then
+		rearmPlots = false
 	end
 
 
@@ -1285,8 +1389,13 @@ local function updateFilteredContacts()
 			ft.WORLDX:set(ft.worldX)
 			ft.WORLDZ:set(ft.worldZ)
 
-			ft.FRESH:set(1)
-			ft.isFresh:set(1)
+			-- past the max range of the scope the track still exists, it just isn't shown
+			local scale = RDRFullRange:get()
+			ft.inScope = (not hideBeyondScopeRange) or scale <= 0 or (range * M_TO_NMI <= scale)
+
+			local shown = ft.inScope and 1 or 0
+			ft.FRESH:set(shown)
+			ft.isFresh:set(shown)
 
 			processContact(ft, az, ft.el, range, time, ft.vx, ft.vy, ft.vz)
 			applyTrackMotion(ft, selfX, selfZ, hdg)
@@ -1327,12 +1436,464 @@ local function updateFilteredContacts()
 end
 
 
+-- ============================================================
+-- SCAN ZONE, ACM MODES AND LOCK SAFETY
+--
+-- ACMmode (set elsewhere, only READ here): 0 = BVR, 1 = vertical scan, 2 = horizontal scan, 3 = HUD scan.
+-- The two params for the display:
+--   RadarWidthRatio - the scan width / 120 (60 degrees = 0.5, 120 degrees = 1)
+--   RadarScanAngle  - where the middle of the scan zone points, degrees. 0 = straight ahead, - = left, + = right.
+--                     (always 0 at 120 degrees wide, the zone can never go past 60 degrees either way)
+-- ============================================================
+
+local ACMmode = get_param_handle("ACMmode")
+local RadarWidthRatio = get_param_handle("RadarWidthRatio")
+local RadarScanAngle = get_param_handle("RadarScanAngle")
+
+local acmBoxes = {
+	[1] = {width = acmVerticalWidth, height = acmVerticalHeight, azOffset = acmVerticalAzimuthOffset,
+		elOffset = acmVerticalElevationOffset, pitchStab = acmVerticalPitchStabilized, bankStab = acmVerticalBankStabilized},
+	[2] = {width = acmHorizontalWidth, height = acmHorizontalHeight, azOffset = acmHorizontalAzimuthOffset,
+		elOffset = acmHorizontalElevationOffset, pitchStab = acmHorizontalPitchStabilized, bankStab = acmHorizontalBankStabilized},
+	[3] = {width = acmHudWidth, height = acmHudHeight, azOffset = acmHudAzimuthOffset,
+		elOffset = acmHudElevationOffset, pitchStab = acmHudPitchStabilized, bankStab = acmHudBankStabilized}
+}
+
+local acmKeySettleSeconds = 0.1   -- how long after an S2 key to wait for ACMmode to change before calling it "the same mode again"
+local acmLockGraceSeconds = 1.0   -- how long after an ACM lock before "back in search" counts as the lock being lost
+
+local appliedMode = 0
+local bvrWidthIndex = #bvrWidthSteps
+for i, w in ipairs(bvrWidthSteps) do
+	if w == bvrStartWidth then
+		bvrWidthIndex = i
+	end
+end
+local bvrCentre = 0                  -- degrees, the BVR scan zone's own centre
+local shownWidth = bvrWidthSteps[bvrWidthIndex]
+local shownCentre = 0
+local savedElevation = 0             -- BVR elevation, remembered while an ACM mode is on
+local savedElVolume = math.rad(elSettings[1]) * 2
+local acmInitialized = false
+local sttActive = false                  -- true while the scan zone elevation is being driven by the STT target
+local sttSavedElevation = 0              -- scan zone elevation and height from before STT, put back when it ends
+local sttSavedElVolume = 0
+local acmKeyTimer = 0
+local acmChangedSinceKey = true
+local acmLockPending = false
+local acmLocked = false
+local acmLockAge = 0
+local lockAttemptTimer = 0
+local unlockStage = 0                -- 0 = not unlocking, 1 = lock finish, 2 = unlock command, 3 = power cycle
+local unlockTimer = 0
+local powerBackTimer = 0
+
+local function clamp(x, lo, hi)
+	return math.max(lo, math.min(hi, x))
+end
+
+-- The radar can only turn 60 degrees either way, so a zone W wide can't have its middle further than 60 - W/2 from straight ahead
+local function maxCentre(width)
+	return math.max(0, scanAzimuthAngle - width / 2)
+end
+
+local function rawInScope(c)
+	local scale = RDRFullRange:get()
+
+	return (not hideBeyondScopeRange) or scale <= 0 or (c.RANGE:get() * M_TO_NMI <= scale)
+end
+
+local function setStabilization(pitch, bank)
+	radar.RADAR_PITCH_STABILIZATION:set(pitch and 1 or 0)
+	radar.RADAR_BANK_STABILIZATION:set(bank and 1 or 0)
+	radar.RADAR_PITCH_BANK_STABILIZATION:set((pitch and bank) and 1 or 0)
+end
+
+-- writes the scan zone for the mode that is on
+local function applyScanZone()
+	local box = acmBoxes[appliedMode]
+
+	if box then
+		local width = math.min(box.width, scanAzimuthAngle * 2)
+		local centre = clamp(box.azOffset, -maxCentre(width), maxCentre(width))
+		local height = math.min(box.height, scanElevationAngle * 2)
+		local elLimit = scanElevationAngle - height / 2
+		local elCentre = clamp(box.elOffset, -elLimit, elLimit)
+
+		radar.SCAN_ZONE_VOLUME_AZIMUTH:set(math.rad(width))
+		radar.SCAN_ZONE_ORIGIN_AZIMUTH:set(math.rad(centre) * scanAzSign)
+		radar.SCAN_ZONE_VOLUME_ELEVATION:set(math.rad(height))
+		radar.SCAN_ZONE_ORIGIN_ELEVATION:set(math.rad(elCentre))
+		radar.SCAN_VOLUME_CUT_OFF_DISTANCE_MAX:set(acmRangeNM * NMI_TO_M)
+		setStabilization(box.pitchStab, box.bankStab)
+
+		ingestMaxRange = acmRangeNM * NMI_TO_M
+		shownWidth, shownCentre = width, centre
+	else
+		local width = bvrWidthSteps[bvrWidthIndex]
+		bvrCentre = clamp(bvrCentre, -maxCentre(width), maxCentre(width))
+
+		radar.SCAN_ZONE_VOLUME_AZIMUTH:set(math.rad(width))
+		radar.SCAN_ZONE_ORIGIN_AZIMUTH:set(math.rad(bvrCentre) * scanAzSign)
+		radar.SCAN_VOLUME_CUT_OFF_DISTANCE_MAX:set(3.4e38)
+		setStabilization(true, true)
+
+		ingestMaxRange = math.huge
+		shownWidth, shownCentre = width, bvrCentre
+	end
+end
+
+-- everything the radar has found goes to zero: tracks, priority targets and the raw contacts
+local rawClearNames = {"TIME", "AZIMUTH", "ELEVATION", "RANGE", "VX", "VY", "VZ", "RCS", "RCS_COEFF", "NOISE"}
+
+local function clearAllContacts()
+	for n = 1, MAX_FILTERED do
+		if filteredContacts[n].active then
+			deactivateTrack(filteredContacts[n])
+		end
+	end
+
+	for k = 1, MAX_PRIORITY do
+		local pt = priorityTargets[k]
+
+		pt.active = false
+		pt.trackIndex = 0
+		pt.trackGen = 0
+
+		pt.FRESH:set(0)
+		pt.isFresh:set(0)
+		pt.TIME:set(-1)
+		pt.priority:set(0)
+		pt.bearing:set(0)
+		pt.HUDAz:set(0)
+		pt.mach:set(0)
+		pt.rangeNM:set(0)
+	end
+
+	NumberOfPriorityTargets:set(0)
+	snappedContactIndex = nil
+	rearmPlots = true
+
+	for i = 1, 99 do
+		local c = contacts[i]
+
+		for _, name in ipairs(rawClearNames) do
+			c[name]:set(0)
+		end
+
+		c.NCTR:set("")
+		c.isFresh:set(0)
+		c.fPrevAz, c.fPrevEl, c.fPrevRange = 0, 0, 0
+		c.ownerTrack, c.ownerGen = 0, 0
+		c.prevTime = 11
+	end
+end
+
+-- ------------------------------------------------------------
+-- Going back to search. The radar is asked in up to three ways, and each is only tried if the one before didn't
+-- put it back in search (RADAR_MODE 1) within unlockStepSeconds:
+--   1 - the "lock finish" command (ends a lock attempt that never completed)
+--   2 - unlockCommand (drops a lock)
+--   3 - switch the radar off and on again
+-- ------------------------------------------------------------
+local function unlockStep()
+	if unlockStage == 1 then
+		if priorityLockSendsCommand then
+			sendToRadar(priorityLockFinish, 1)
+		end
+	elseif unlockStage == 2 then
+		sendToRadar(unlockCommand, 1)
+	elseif unlockStage == 3 then
+		simpleRadar:set_power(false)
+		powerBackTimer = 0.2
+	end
+
+	unlockTimer = unlockStepSeconds
+end
+
+local function beginUnlock(stage)
+	if unlockStage ~= 0 then
+		return -- already on it
+	end
+
+	unlockStage = stage
+	unlockStep()
+end
+
+local function radarIsLocking()
+	return radar.RADAR_MODE:get() >= 2
+end
+
+-- lock onto a track (ACM): points the TDC at it and starts the lock, the same way S11 does
+local function lockOnTrack(ft)
+	priorityLockTimer = priorityLockHold
+	radar.RADAR_TDC_AZIMUTH:set(ft.AZIMUTH:get())
+	radar.RADAR_TDC_RANGE:set(ft.RANGE:get())
+
+	if priorityLockSendsCommand then
+		sendToRadar(priorityLockStart, 1)
+	end
+end
+
+-- a new mode is on: clear everything, drop any lock, set the scan zone for it
+local function applyAcmMode(m)
+	local previous = appliedMode
+
+	appliedMode = m
+	acmChangedSinceKey = true
+
+	if previous == 0 and m ~= 0 then
+		-- leaving BVR: remember where it was pointing
+		if sttActive then
+			savedElevation, savedElVolume = sttSavedElevation, sttSavedElVolume
+		else
+			savedElevation = radar.SCAN_ZONE_ORIGIN_ELEVATION:get()
+			savedElVolume = radar.SCAN_ZONE_VOLUME_ELEVATION:get()
+		end
+	elseif m == 0 and previous ~= 0 then
+		-- back to BVR: put it back
+		radar.SCAN_ZONE_ORIGIN_ELEVATION:set(savedElevation)
+		radar.SCAN_ZONE_VOLUME_ELEVATION:set(savedElVolume)
+	end
+
+	clearAllContacts()
+
+	if radarIsLocking() then
+		beginUnlock(radar.RADAR_MODE:get() == 2 and 1 or 2)
+	end
+
+	acmLocked = false
+	acmLockAge = 0
+	acmLockPending = (m ~= 0) and acmAutoLock
+
+	applyScanZone()
+end
+
+-- the same ACM mode pressed again: drop the lock and search again
+local function restartSearch()
+	clearAllContacts()
+
+	if radarIsLocking() then
+		beginUnlock(radar.RADAR_MODE:get() == 2 and 1 or 2)
+	end
+
+	acmLocked = false
+	acmLockAge = 0
+	acmLockPending = acmAutoLock
+end
+
+-- ---- keys (BVR only for the width and elevation) ----
+local function stepScanWidth()
+	if appliedMode ~= 0 then
+		return
+	end
+
+	bvrWidthIndex = bvrWidthIndex % #bvrWidthSteps + 1
+	applyScanZone()
+end
+
+local function moveScanElevation(direction)
+	if appliedMode ~= 0 or radar.RADAR_MODE:get() == 3 then
+		return -- not in the ACM modes, and not in STT (the zone follows the target there)
+	end
+
+	local limit = scanElevationAngle - math.deg(radar.SCAN_ZONE_VOLUME_ELEVATION:get()) / 2
+	local now = math.deg(radar.SCAN_ZONE_ORIGIN_ELEVATION:get())
+
+	radar.SCAN_ZONE_ORIGIN_ELEVATION:set(math.rad(clamp(now + direction * elevationStep, -limit, limit)))
+end
+
+-- Vertical / horizontal / HUD key: the mode itself comes from ACMmode. If ACMmode hasn't changed a moment
+-- after the key, it was the mode that is already on, so the search restarts.
+local function acmKeyPressed()
+	acmKeyTimer = acmKeySettleSeconds
+	acmChangedSinceKey = false
+end
+
+-- BVR: a narrow scan zone follows the cursor
+local function updateScanFollow()
+	if appliedMode ~= 0 then
+		return
+	end
+
+	local width = bvrWidthSteps[bvrWidthIndex]
+	local half = width / 2
+	local limit = maxCentre(width)
+	local c = bvrCentre
+
+	if limit <= 0 then
+		c = 0 -- full width: straight ahead
+	else
+		local ca = math.deg((getCursorTarget()))
+
+		-- only moves when the cursor gets within scanFollowMargin of the edge
+		c = clamp(c, ca + scanFollowMargin - half, ca - scanFollowMargin + half)
+
+		c = clamp(c, -limit, limit)
+	end
+
+	if c ~= bvrCentre then
+		bvrCentre = c
+		radar.SCAN_ZONE_ORIGIN_AZIMUTH:set(math.rad(c) * scanAzSign)
+	end
+
+	shownWidth, shownCentre = width, bvrCentre
+end
+
+local function updateAcm(dt)
+	if not acmInitialized then
+		acmInitialized = true
+		applyScanZone()
+	end
+
+	-- the mode changed (ACMmode is set elsewhere)
+	local m = math.floor(ACMmode:get() + 0.5)
+	if m ~= appliedMode and (m == 0 or acmBoxes[m]) then
+		applyAcmMode(m)
+	end
+
+	-- a vertical/horizontal/HUD key was pressed and the mode didn't change: same mode again
+	if acmKeyTimer > 0 then
+		acmKeyTimer = acmKeyTimer - dt
+
+		if acmKeyTimer <= 0 and not acmChangedSinceKey and appliedMode ~= 0 then
+			restartSearch()
+		end
+	end
+
+	-- lock safety: "attempting lock" for too long goes back to search
+	local mode = radar.RADAR_MODE:get()
+
+	if unlockStage > 0 then
+		lockAttemptTimer = 0
+
+		if powerBackTimer > 0 then
+			powerBackTimer = powerBackTimer - dt
+
+			if powerBackTimer <= 0 then
+				simpleRadar:set_power(true)
+				applyScanZone()
+				unlockStage = 0
+			end
+		elseif mode == 1 then
+			unlockStage = 0
+		else
+			unlockTimer = unlockTimer - dt
+
+			if unlockTimer <= 0 then
+				if unlockStage == 1 then
+					unlockStage = 2
+					unlockStep()
+				elseif unlockStage == 2 and unlockMayPowerCycle then
+					unlockStage = 3
+					unlockStep()
+				else
+					unlockStage = 0 -- nothing worked, it tries again if it's still stuck
+				end
+			end
+		end
+	elseif mode == 2 then
+		lockAttemptTimer = lockAttemptTimer + dt
+
+		if lockAttemptTimer > lockTimeoutSeconds then
+			lockAttemptTimer = 0
+			beginUnlock(1)
+		end
+	else
+		lockAttemptTimer = 0
+	end
+
+	-- ACM: lock the first target seen
+	if appliedMode ~= 0 and acmAutoLock then
+		if acmLockPending and mode == 1 and unlockStage == 0 then
+			local first = nil
+
+			for n = 1, MAX_FILTERED do
+				local ft = filteredContacts[n]
+
+				if ft.active and (first == nil or ft.spawnClock < first.spawnClock) then
+					first = ft
+				end
+			end
+
+			if first then
+				lockOnTrack(first)
+				acmLockPending = false
+				acmLocked = true
+				acmLockAge = 0
+			end
+		end
+
+		if acmLocked then
+			acmLockAge = acmLockAge + dt
+
+			if mode == 1 and unlockStage == 0 and acmLockAge > acmLockGraceSeconds then
+				acmLocked = false      -- the lock was lost, so look for the first target again
+				acmLockPending = true
+			end
+		end
+	end
+
+	-- STT: the scan zone is +-sttScanHalfHeight around the STT target's elevation
+	if mode == 3 then
+		local originEl = radar.SCAN_ZONE_ORIGIN_ELEVATION:get()
+
+		if not sttActive then
+			sttActive = true
+			sttSavedElevation = originEl
+			sttSavedElVolume = radar.SCAN_ZONE_VOLUME_ELEVATION:get()
+		end
+
+		-- Convert the STT target elevation from the radar/aircraft reference frame
+		-- into a horizon-relative angle, using the current roll and sensor pitch.
+		-- This matches the conversion used by the altitude-scope target calculation below.
+		local targetEl = (
+			STTContact.AZIMUTH:get() * math.cos(-get_param_handle("BASE_SENSOR_ROLL"):get()) +
+			STTContact.ELEVATION:get() * math.sin(-get_param_handle("BASE_SENSOR_ROLL"):get())
+		) - get_param_handle("BASE_SENSOR_PITCH"):get()
+		if sttElevationIsRelative then
+			targetEl = targetEl + originEl
+		end
+
+		local sttHeight = math.min(sttScanHalfHeight * 2, scanElevationAngle * 2)
+		local sttLimit = scanElevationAngle - sttHeight / 2
+
+		radar.SCAN_ZONE_VOLUME_ELEVATION:set(math.rad(sttHeight))
+		radar.SCAN_ZONE_ORIGIN_ELEVATION:set(math.rad(clamp(math.deg(targetEl), -sttLimit, sttLimit)))
+	elseif sttActive then
+		sttActive = false
+
+		if appliedMode == 0 then
+			radar.SCAN_ZONE_ORIGIN_ELEVATION:set(sttSavedElevation)
+			radar.SCAN_ZONE_VOLUME_ELEVATION:set(sttSavedElVolume)
+		else
+			applyScanZone() -- the ACM box sets its own elevation
+		end
+	end
+
+	updateScanFollow()
+
+	if mode == 3 then
+		-- STT: the display shows the STT scan width, centred on the target
+		local sttCentre = math.deg(STTContact.AZIMUTH:get())
+		if sttCentre > 180 then
+			sttCentre = sttCentre - 360
+		end
+		shownWidth = sttScanWidth
+		shownCentre = clamp(sttCentre, -maxCentre(sttScanWidth), maxCentre(sttScanWidth))
+	end
+
+	RadarWidthRatio:set(shownWidth / 120)
+	RadarScanAngle:set(shownCentre)
+end
+
+
 function update()
 
 	STTContact.altnmi:set(STTContact.alt:get() * M_TO_NMI)
 	STTContact.RANGEnmi:set(STTContact.RANGE:get() * M_TO_NMI)
 	STTContact.azimuthdegrees:set(math.deg(STTContact.AZIMUTH:get()) % 360)
-	local newEL = (STTContact.AZIMUTH:get() * math.cos(-roll) + STTContact.ELEVATION:get() * math.sin(-roll))
+	local newEL = (STTContact.AZIMUTH:get() * math.cos(-get_param_handle("BASE_SENSOR_ROLL"):get()) + STTContact.ELEVATION:get() * math.sin(-get_param_handle("BASE_SENSOR_ROLL"):get()))
 
 	get_param_handle("STT_RDX_Clamped"):set(math.min(math.max(STTContact.RDX:get(), -0.7825), 0.7825))
 
@@ -1375,7 +1936,7 @@ function update()
 			local bestDist = snapGate
 			for i = 1, 99 do
 				local c = contacts[i]
-				if c.TIME:get() > 0 and c.isFresh:get() == 1 then
+				if c.TIME:get() > 0 and c.isFresh:get() == 1 and rawInScope(c) then
 					local dx = cx - c.BSX:get()
 					local dy = cy - c.BSY:get()
 					local dist = math.sqrt(dx * dx + dy * dy)
@@ -1434,10 +1995,34 @@ function update()
 		RDRElLimLowerY:set(-selfAltFt)
 	end
 
-	-- Elevation cone
-	-- TODO: Fix so the cone rotation is correct with the elevation limits
-
-
+	-- Altitude-scope scan triangle. All calculations are inlined to avoid adding
+	-- local variables to the already large update() function / main chunk.
+	-- RDRFullRange is in NM; the altitude plot spans 60,000 ft vertically.
+	-- Positive elevation produces an upward screen rotation; negative is downward.
+	get_param_handle("ALT_SCOPE_SCAN_ORIGIN_ELEVATION"):set(
+		math.atan2(
+			math.tan(radar.SCAN_ZONE_ORIGIN_ELEVATION:get()) *
+			(2 * math.max(RDRFullRange:get(), 0.001) / (60000 * FT_TO_NMI)),
+			1
+		)
+	)
+	get_param_handle("ALT_SCOPE_SCAN_VOLUME_ELEVATION"):set(math.max(0,
+		math.atan2(
+			math.tan(radar.SCAN_ZONE_ORIGIN_ELEVATION:get() + radar.SCAN_ZONE_VOLUME_ELEVATION:get() / 2) *
+			(2 * math.max(RDRFullRange:get(), 0.001) / (60000 * FT_TO_NMI)),
+			1
+		) - math.atan2(
+			math.tan(radar.SCAN_ZONE_ORIGIN_ELEVATION:get() - radar.SCAN_ZONE_VOLUME_ELEVATION:get() / 2) *
+			(2 * math.max(RDRFullRange:get(), 0.001) / (60000 * FT_TO_NMI)),
+			1
+		)
+	))
+	-- Physical half-angle used only to select which altitude-scope triangle is visible.
+	-- The drawing code's 2.5/5/10 degree checks are half-angles; the radar parameter
+	-- stores the full scan-zone height, so divide it by two.
+	get_param_handle("ALT_SCOPE_PHYSICAL_SCAN_HALF_ANGLE"):set(
+		radar.SCAN_ZONE_VOLUME_ELEVATION:get() / 2
+	)
 
 	-- TDCElUpper:set(((baseData.getBarometricAltitude() + math.tan(radar.SCAN_ZONE_ORIGIN_ELEVATION:get() + (perfomance.scan_volume_elevation / 2)) * radar.RADAR_TDC_RANGE:get())) * M_TO_FT)
 	-- TDCElLower:set(((baseData.getBarometricAltitude() + math.tan(radar.SCAN_ZONE_ORIGIN_ELEVATION:get() - (perfomance.scan_volume_elevation / 2)) * radar.RADAR_TDC_RANGE:get())) * M_TO_FT)
@@ -1614,6 +2199,7 @@ function update()
 
 	updateFilteredContacts()
 	updatePriorityTargets(updateTimeStep)
+	updateAcm(updateTimeStep)
 end
 
 function SetCommand(command, value)
@@ -1627,12 +2213,22 @@ function SetCommand(command, value)
 	elseif command == keys.S1PriorityStep then
 		stepPriority()
 	elseif command == keys.S11Lock then
-		if lock == 0 then
+		if appliedMode ~= 0 then
+			-- S11 does nothing in the ACM modes
+		elseif lock == 0 then
 			pressPriorityLock()
 		else
 			releasePriorityLock()
 			lock = 0
 		end
+	elseif command == keys.S8RadarWidth then
+		stepScanWidth()
+	elseif command == keys.S3RadarElevationUp then
+		moveScanElevation(1)
+	elseif command == keys.S3RadarElevationDown then
+		moveScanElevation(-1)
+	elseif command == keys.S2DogfightUp or command == keys.S2DogfightLeft or command == keys.S2DogfightRight then
+		acmKeyPressed()
 
 		
 	end
