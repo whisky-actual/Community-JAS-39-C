@@ -45,6 +45,9 @@ local aimingModeText = get_param_handle("aimingModeText")
 local LANDING_MODE = get_param_handle("LANDING_MODE")
 local RADAR_MODE = get_param_handle("RADAR_MODE")
 
+local radarMode = get_param_handle("RADAR_MODE")
+local numberOfPriorityTargets = get_param_handle("NumberOfPriorityTargets")
+
 local WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH = get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH")
 local WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION = get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION")
 
@@ -83,6 +86,9 @@ local triggerSafeState = 0
 
 local trigger = false
 local gunFiring = false
+
+local pendingLaunchStation = nil
+local s11HeldForLaunch = false
 
 local IRSeekerMode = 1 -- 1: Follow steerCMD, 2: Uncage, 3: Boresight
 
@@ -255,6 +261,25 @@ local function selectPylon(pylon)
 	end
 end
 
+--- Launches a pylon station and cycles weapons if the station becomes empty.
+--- @param stationIdx integer 0-based station index
+local function fireStation(stationIdx)
+	if not stationIdx or stationIdx < 0 or stationIdx == GUN_PYLON then
+		return
+	end
+
+	WS:launch_station(stationIdx)
+	updatePylonInfo()
+
+	if (pylonInfo[pylonOrder[stationIdx + 1]].count or 0) <= 0 then -- Only move on once the station is empty
+		-- Dogfight goes back to the best IR-missile, other modes continue forward from the fired station.
+		-- The gun is only selected here if no missile is left.
+		local from = weaponsMode:get() == wTypes.dogfight and -1 or stationIdx
+
+		selectFrom(weaponsMode:get(), from, false)
+	end
+end
+
 
 function post_initialize()
 	local birth = LockOn_Options.init_conditions.birth_place
@@ -289,10 +314,18 @@ function update()
 		printButBetter("p: " .. (pylonOrder[selectedStation + 1] or "gun"), "selected pylon")
 	end
 
-	if pylonInfoCurrent.modes[1] == wTypes.dogfight then
-		if IRSeekerMode == 1 then
-			WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH:set(-get_param_handle("RADAR_STT_AZIMUTH"):get())
-			WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION:set(get_param_handle("RADAR_STT_ELEVATION"):get())
+	if get_param_handle("WS_IR_MISSILE_LOCK"):get() == 0 then
+		get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_AZIMUTH"):set(-get_param_handle("RADAR_STT_AZIMUTH"):get())
+		get_param_handle("WS_IR_MISSILE_SEEKER_DESIRED_ELEVATION"):set(get_param_handle("RADAR_STT_ELEVATION"):get())
+	end
+
+	if pendingLaunchStation ~= nil then
+		if radarMode:get() == 3 then
+			local stationToFire = pendingLaunchStation
+			pendingLaunchStation = nil
+			s11HeldForLaunch = false
+
+			fireStation(stationToFire)
 		end
 	end
 
@@ -354,23 +387,19 @@ function SetCommand(command, value)
 				gunFiring = true
 				dispatch_action(nil, 84)
 			elseif selectedStation >= 0 then
-				local fired = selectedStation
-
-				WS:launch_station(fired)
-				updatePylonInfo()
-
-
-				if (pylonInfo[pylonOrder[fired + 1]].count or 0) <= 0 then -- Only move on once the station is empty
-					-- Dogfight goes back to the best IR-missile, other modes continue forward from the fired station.
-					-- The gun is only selected here if no missile is left.
-					local from = weaponsMode:get() == wTypes.dogfight and -1 or fired
-
-					selectFrom(weaponsMode:get(), from, false)
+				if radarMode:get() == 1 and numberOfPriorityTargets:get() >= 1 then
+					pendingLaunchStation = selectedStation
+					s11HeldForLaunch = true
+					dispatch_action(nil, keys.S11Lock)
+				else
+					fireStation(selectedStation)
 				end
 			end
 			-- selectedStation == -1: nothing selected, trigger does nothing
 		elseif value == 0 then
 			trigger = false
+			pendingLaunchStation = nil
+			s11HeldForLaunch = false
 
 			if gunFiring then
 				gunFiring = false

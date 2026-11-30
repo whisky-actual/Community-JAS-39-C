@@ -657,10 +657,23 @@ keys = {
 	-------------------------------------------------------
 	S10SpanScaleUp   = __custom_counter(),
 	S10SpanScaleDown = __custom_counter(),
+	
 	S5StageOne = __custom_counter(),
 	S5StageTwo = __custom_counter(),
+	
 	S1PriorityStep = __custom_counter(),
+	
 	S11Lock = __custom_counter(),
+	
+	S3RadarElevationUp = __custom_counter(),
+	S3RadarElevationDown = __custom_counter(),
+	
+	S8RadarWidth = __custom_counter(),
+
+	S2DogfightUp = __custom_counter(),
+	S2DogfightDown = __custom_counter(),
+	S2DogfightLeft = __custom_counter(),
+	S2DogfightRight = __custom_counter(),
 	-- Stick:
 
 	stickS3 = __custom_counter(),
@@ -697,6 +710,7 @@ SHC = {
 
 	SHC3UpRadarAntennaElevationUp = __custom_counter(),
 	SHC3DownRadarAntennaElevationDown = __custom_counter(),
+	SHC3STOP = __custom_counter(),
 
 	SHC4ForwardAirbrakeIn = __custom_counter(),
 	SHC4BackAirbrakeOut = __custom_counter(),
