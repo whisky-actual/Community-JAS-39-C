@@ -222,7 +222,7 @@ for i = 2, 5 do
 		local scanHeight = math.tan(elevation) * (range * (altScpFullRangeDist / (halfAltScpW * 2.1)) * 6076.12 * .00000855) -- TODO: Fix the ....85 so it works no matter the altitude scope height
 
 		addRDMeshPoly( -- TODO: Make sure it rotates correctly
-			nil, nil, {90}, "Alt_Scope_Ownship", nil, lvls.mask, {"RDRFullRange", "SCAN_ZONE_VOLUME_ELEVATION", "RDRAntennaElSymb"},
+			nil, nil, {90}, "Alt_Scope_Ownship", nil, lvls.mask, {"RDRFullRange", "ALT_SCOPE_PHYSICAL_SCAN_HALF_ANGLE", "ALT_SCOPE_SCAN_ORIGIN_ELEVATION"},
 			{{ctrl.compareNum, 0, range}, {ctrl.inRange, 1, (elevation) - .01, (elevation) + .01}, {ctrl.rotate, 2, 1}},
 			{{0}, {halfAltScpW * 2.1, -scanHeight}, {halfAltScpW * 2.1, scanHeight}}, {0, 1, 2}, materials["MFDBeige"]
 		)
@@ -310,7 +310,7 @@ addRDText("IFF1",{-0.1,0.15}, nil, "InfoBG", nil, nil,  {"RADAR_MODE","NumberOfP
 
 -- range to STT target prio - 1
 addRDText(nil,{-0.79,0.09}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "R", align.CL, nil, nil)
-addRDTextParam(nil,{-0.63,0.09}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "RADAR_STT_RANGEnmi", align.RC, nil, nil)
+addRDTextParam(nil,{-0.63,0.09}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "PRIORITY_CONTACT_01_rangeNM", align.RC, nil, nil)
 
 -- altitude of STT target(doesnt work yet, need to figure out how to get the altitude of the target)
 -- prio - 1 
@@ -319,11 +319,11 @@ addRDTextParam(nil,{-0.63,0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberO
 
 -- velocity of STT target(non functional) prio - 1
 addRDText(nil,{-0.79,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "M", align.CL, nil, nil)
-addRDTextParam(nil,{-0.63,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "RADAR_STT_vel", align.RC, nil, nil)
+addRDTextParam(nil,{-0.63,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "PRIORITY_CONTACT_01_mach", align.RC, nil, nil)
 
 -- azimuth to the STT target prio - 1
 addRDText(nil,{-0.48,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "BE", align.CL, nil, nil)
-addRDTextParam(nil,{-0.44,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "PRIORITY_CONTACT_01_heading", align.LC, nil, nil)
+addRDTextParam(nil,{-0.44,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 0.9, 5}}, "PRIORITY_CONTACT_01_bearing", align.LC, nil, nil)
 
 
 
@@ -340,7 +340,7 @@ addRDText("IFF1",{0.55,0.15}, nil, "InfoBG", nil, nil,  {"RADAR_MODE","NumberOfP
 
 -- range to STT target prio - 2
 addRDText(nil,{0.07,0.15}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "R", align.CL, nil, nil)
-addRDTextParam(nil,{0.19,0.15}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "RADAR_STT_RANGEnmi", align.RC, nil, nil)
+addRDTextParam(nil,{0.19,0.15}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "PRIORITY_CONTACT_02_rangeNM", align.RC, nil, nil)
 
 -- altitude of STT target(doesnt work yet, need to figure out how to get the altitude of the target)
 -- prio - 2
@@ -349,11 +349,13 @@ addRDTextParam(nil,{0.19,0.09}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOf
 
 -- velocity of STT target(non functional) prio - 2
 addRDText(nil,{0.07,0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "M", align.CL, nil, nil)
-addRDTextParam(nil,{0.19,0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "RADAR_STT_vel", align.RC, nil, nil)
+addRDTextParam(nil,{0.19,0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "PRIORITY_CONTACT_02_mach", align.RC, nil, nil)
+
+
 
 -- azimuth to the STT target prio - 2
 addRDText(nil,{0.38,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "BE", align.CL, nil, nil)
-addRDTextParam(nil,{0.38,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "PRIORITY_CONTACT_02_heading", align.LC, nil, nil)
+addRDTextParam(nil,{0.38,-0.03}, nil, "InfoBG", nil, nil, {"RADAR_MODE","NumberOfPriorityTargets"}, {{ctrl.compareNum, 0, 1},{ctrl.inRange, 1, 1.9, 5}}, "PRIORITY_CONTACT_02_bearing", align.LC, nil, nil)
 
 
 
@@ -432,15 +434,21 @@ addRDBox(
 
 
 
-addRDBox("scanbox", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask,  {"RADAR_MODE", "BASE_SENSOR_WOW_LEFT_GEAR"}, {{ctrl.compareNum, 0, 1}, {ctrl.compareNum, 1, 0}}, scpSize * 1, scpSize * 2, materials["MFDBeige"])
+--addRDBox("scanbox", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask,  {"RADAR_MODE", "BASE_SENSOR_WOW_LEFT_GEAR"}, {{ctrl.compareNum, 0, 1}, {ctrl.compareNum, 1, 0}}, scpSize * 1, scpSize * 2, materials["MFDBeige"])
 
+addRDSimpleLine(
+	
+	"STTscanbox",{0,0}, nil, "Scope_BG", hcr.rw, lvls.mask, {"RadarScanAngle","RadarWidthRatio"}, {{ctrl.moveX, 0, 1 / 75 / 12.048}, {ctrl.setPoint,1,1,1,0.0666,0 },{ctrl.setPoint,0,1,1,-0.0666,0 }}, 0.0662, {{0.8,0},{-0.8,0}}, materials["MFDBeige"]
+)
 
 local STTContactSTR = "RADAR_STT_"
 
-addRDBox("STTscanbox", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask, {"RADAR_MODE", "STT_RDX_Clamped", "BASE_SENSOR_WOW_LEFT_GEAR"}, {{ctrl.inRange, 0, 2.9, 3.1}, {ctrl.moveX, 1, 0.0836 },}, scpSize * 1/24, scpSize * 2, materials["MFDBeige"])
+--addRDBox("STTscanbox", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask, {"RADAR_MODE", "STT_RDX_Clamped", "BASE_SENSOR_WOW_LEFT_GEAR"}, {{ctrl.inRange, 0, 2.9, 3.1}, {ctrl.moveX, 1, 0.0836 },}, scpSize * 1/24, scpSize * 2, materials["MFDBeige"])
 
-addRDBox("STTscanbox1", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask, {"RADAR_MODE", "Cursor_X_Clamped", "BASE_SENSOR_WOW_LEFT_GEAR","NumberOfPriorityTargets"}, {{ctrl.inRange, 0, 1.9, 2.1}, {ctrl.moveX, 1, 0.0836 }, {ctrl.compareNum, 2, 0}, {ctrl.compareNum, 3, 0}}, scpSize * 1/24, scpSize * 2, materials["MFDBeige"])
-addRDBox("STTscanbox2", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask, {"RADAR_MODE", "PRIORITY_CONTACT_01_RDX", "BASE_SENSOR_WOW_LEFT_GEAR","NumberOfPriorityTargets"}, {{ctrl.inRange, 0, 1.9, 2.1}, {ctrl.moveX, 1, 0.0836 }, {ctrl.compareNum, 2, 0},{ctrl.inRange, 3, 0.9, 5}}, scpSize * 1/24, scpSize * 2, materials["MFDBeige"])
+
+
+--addRDBox("STTscanbox1", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask, {"RADAR_MODE", "Cursor_X_Clamped", "BASE_SENSOR_WOW_LEFT_GEAR","NumberOfPriorityTargets"}, {{ctrl.inRange, 0, 1.9, 2.1}, {ctrl.moveX, 1, 0.0836 }, {ctrl.compareNum, 2, 0}, {ctrl.compareNum, 3, 0}}, scpSize * 1/24, scpSize * 2, materials["MFDBeige"])
+--addRDBox("STTscanbox2", {0, 0}, nil, "Scope_BG", hcr.rw, lvls.mask, {"RADAR_MODE", "PRIORITY_CONTACT_01_RDX", "BASE_SENSOR_WOW_LEFT_GEAR","NumberOfPriorityTargets"}, {{ctrl.inRange, 0, 1.9, 2.1}, {ctrl.moveX, 1, 0.0836 }, {ctrl.compareNum, 2, 0},{ctrl.inRange, 3, 0.9, 5}}, scpSize * 1/24, scpSize * 2, materials["MFDBeige"])
 
 -- Side azimuth tick marks from alt scope
 local tmpCounter = 0
@@ -491,10 +499,11 @@ addRDTextParam(
 -- scope mode text
 
 addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, {"BASE_SENSOR_WOW_LEFT_GEAR"}, {{ctrl.compareNum, 0, 1}}, "WAIT", align.CC, strdefs.big, nil)
--- addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, nil, nil, "VERT", align.CC, strdefs.big, nil)
--- addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, nil, nil, "HUD", align.CC, strdefs.big, nil)
--- addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, nil, nil, "HMD", align.CC, strdefs.big, nil)
-addRDText(nil,{0.55 ,-1.4}, nil, "Scope_Full_Range", nil, lvls.mask, {"RADAR_MODE"}, {{ctrl.compareNum, 0, 1}}, "XA", align.CC, strdefs.big, nil)
+addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, {"ACMmode"}, {{ctrl.compareNum, 0, 1}}, "VERT", align.CC, strdefs.big, nil)
+addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, {"ACMmode"}, {{ctrl.compareNum, 0, 2}}, "HOR", align.CC, strdefs.big, nil)
+addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, {"ACMmode"}, {{ctrl.compareNum, 0, 3}}, "HUD", align.CC, strdefs.big, nil)
+--addRDText(nil,{0 ,-0.25}, nil, "Scope_Full_Range", nil, lvls.mask, nil, nil, "HMD", align.CC, strdefs.big, nil)
+addRDText(nil,{0.55 ,-1.4}, nil, "Scope_Full_Range", nil, lvls.mask, {"RADAR_MODE", "ACMmode"}, {{ctrl.compareNum, 0, 1},{ctrl.compareNum, 1, 0}}, "XA", align.CC, strdefs.big, nil)
 addRDText(nil,{0.55 ,-1.4}, nil, "Scope_Full_Range", nil, lvls.mask, {"RADAR_MODE"}, {{ctrl.inRange, 0, 1.9, 3.1}}, "ST", align.CC, strdefs.big, nil)
 
 
@@ -706,7 +715,7 @@ local function createFriendlyContact(n)
 		i = "_" .. n .. "_"
 	end
 
-	contactSTR = "RADAR_CONTACT" .. i
+	contactSTR = "FILTERED_CONTACT_" .. i
 
 	--[[
 	local contact           = CreateElement "ceMeshPoly"

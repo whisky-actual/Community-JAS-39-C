@@ -12,11 +12,15 @@ local SHC = GetSelf()
 SHC:listen_command(keys.S10SpanScaleUp)
 SHC:listen_command(keys.S10SpanScaleDown)
 
+SHC:listen_command(keys.S2DogfightUp)
+SHC:listen_command(keys.S2DogfightDown)
+SHC:listen_command(keys.S2DogfightLeft)
+SHC:listen_command(keys.S2DogfightRight)
 
 local CDScale = get_param_handle("CDScale")
 local RDRFullRange = get_param_handle("RDRFullRange")
 local RDRHalfRange = get_param_handle("RDRHalfRange")
-
+local ACMmode = get_param_handle("ACMmode")
 
 
 function post_initialize()
@@ -40,6 +44,16 @@ function SetCommand(command, value)
 			CDScale:set(CDScale:get() / 2)
 			RDRFullRange:set(getRange(CDScale:get()))
 		end
+	end
+
+	if command == keys.S2DogfightDown then
+		ACMmode:set(0)
+	elseif command == keys.S2DogfightUp then
+		ACMmode:set(1)
+	elseif command == keys.S2DogfightLeft then
+		ACMmode:set(2)
+	elseif command == keys.S2DogfightRight then
+		ACMmode:set(3)
 	end
 
 	RDRHalfRange:set(RDRFullRange:get() / 2)
