@@ -32,7 +32,7 @@ JAS_IRIST_AA = {
 	Fi_start = 3.14152,
 	Fi_rak = 3.14152,
 	Fi_excort = 3.14152, 
-	Fi_search = 0.09, 
+	Fi_search = 0.02, 
 	OmViz_max = 1.10,
 	warhead = enhanced_a2a_warhead(11.4),       
 	exhaust = { 0.84, 0.66, 0.43, 0.08 };	
@@ -44,8 +44,8 @@ JAS_IRIST_AA = {
 	KillDistance = 8.0,
 
     --seeker sensivity params
-    SeekerSensivityDistance = 25000, -- The range of target with IR value = 1. In meters.
-    ccm_k0        = 0.05,  -- Counter Countermeasures Probability Factor. Value = 0 - missile has absolutely resistance to countermeasures. Default = 1 (medium probability)
+    SeekerSensivityDistance = 95000, -- The range of target with IR value = 1. In meters.
+    ccm_k0        = 0.01,  -- Counter Countermeasures Probability Factor. Value = 0 - missile has absolutely resistance to countermeasures. Default = 1 (medium probability)
     SeekerCooled  = true, -- True is cooled seeker and false is not cooled seeker.
 	SeekerGen 	  = 4,	
 

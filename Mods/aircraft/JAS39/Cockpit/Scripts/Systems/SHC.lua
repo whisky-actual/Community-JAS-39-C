@@ -12,6 +12,9 @@ local SHC = GetSelf()
 SHC:listen_command(keys.S10SpanScaleUp)
 SHC:listen_command(keys.S10SpanScaleDown)
 
+SHC:listen_command(keys.S6RadarScaleZoomIn)
+SHC:listen_command(keys.S6RadarScaleZoomOut)
+
 SHC:listen_command(keys.S2DogfightUp)
 SHC:listen_command(keys.S2DogfightDown)
 SHC:listen_command(keys.S2DogfightLeft)
@@ -21,11 +24,14 @@ local CDScale = get_param_handle("CDScale")
 local RDRFullRange = get_param_handle("RDRFullRange")
 local RDRHalfRange = get_param_handle("RDRHalfRange")
 local ACMmode = get_param_handle("ACMmode")
-
+local CDMapFullRange = get_param_handle("CDMapFullRange")
+local RDScale = get_param_handle("RDScale")
 
 function post_initialize()
 	CDScale:set(getScale(800)) -- 40 nm (1:800)
+	RDScale:set(getScale(800)) -- 40 nm (1:800)
 	RDRFullRange:set(40)
+	CDMapFullRange:set(40)
 	RDRHalfRange:set(20)
 end
 
@@ -34,15 +40,27 @@ function update()
 end
 
 function SetCommand(command, value)
+	if command == keys.S6RadarScaleZoomOut then
+		if RDScale:get() ~= 480000 then
+			RDScale:set(RDScale:get() * 2)
+			RDRFullRange:set(getRange(RDScale:get()))
+		end
+	elseif command == keys.S6RadarScaleZoomIn then
+		if RDScale:get() ~= 15000 then
+			RDScale:set(RDScale:get() / 2)
+			RDRFullRange:set(getRange(RDScale:get()))
+		end
+	end
+
 	if command == keys.S10SpanScaleUp then
 		if CDScale:get() ~= 240000 then
 			CDScale:set(CDScale:get() * 2)
-			RDRFullRange:set(getRange(CDScale:get()))
+			CDMapFullRange:set(getRange(CDScale:get()))
 		end
 	elseif command == keys.S10SpanScaleDown then
 		if CDScale:get() ~= 15000 then
 			CDScale:set(CDScale:get() / 2)
-			RDRFullRange:set(getRange(CDScale:get()))
+			CDMapFullRange:set(getRange(CDScale:get()))
 		end
 	end
 

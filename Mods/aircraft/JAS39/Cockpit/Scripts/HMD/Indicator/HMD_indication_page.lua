@@ -85,8 +85,8 @@ addHMDSimpleLine(nil, nil, nil, base, nil, nil, {"rollRad"}, {{ctrl.rotate, 0, 1
 local attIndBase = addHMDSimple(nil, nil, nil, base, nil, nil, {"rollRad"}, {{ctrl.rotate, 0, 1}})
 copyElement(attIndBase, {"name"}, {"Att_Ind_Base2"})
 
-local aIMaskRight = addHMDCircle(nil, nil, {-180}, attIndBase, hcr.rw, lvl.alt, {"HMDPitch"}, {{ctrl.rotate, 0, math.rad(1)}}, attIndRadius + 1.5, attIndRadius, 180, 18, materials.HUDMask, true)
-local aIR         = addHMDCircle(nil, nil, nil, "Att_Ind_Base2", nil, lvl.alt, nil, nil, attIndRadius + 1.5, attIndRadius, 180, 18)
+local aIMaskRight = addHMDCircle(nil, nil, {-180}, attIndBase, hcr.rw, lvl.alt, {"HMDPitch"}, {{ctrl.rotate, 0, math.rad(1)}}, attIndRadius + 1.5, attIndRadius, 180, 36, materials.HUDMask, true)
+local aIR         = addHMDCircle(nil, nil, nil, "Att_Ind_Base2", nil, lvl.alt, nil, nil, attIndRadius + 1.5, attIndRadius, 180, 36)
 
 copyElement(aIMaskRight, {"init_rot", "parent_element", "level", "controllers"}, {{0}, "Att_Ind_Base2", lvl.alt2, {{ctrl.rotate, 0, -math.rad(1)}}})
 copyElement(aIR, {"init_rot", "level"}, {{180}, lvl.alt2})

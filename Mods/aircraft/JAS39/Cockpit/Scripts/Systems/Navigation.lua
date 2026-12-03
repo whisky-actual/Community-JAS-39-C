@@ -26,6 +26,14 @@ local Terrain = require("terrain")
 local radarTerrainAlt = get_param_handle("radarTerrainAlt")
 local GPSAlt = get_param_handle("GPSAlt")
 
+local steerCMDType = get_param_handle("steerCMDType")
+local steerCMDRange = get_param_handle("steerCMDRange")
+
+local nextWPRange = get_param_handle("nextWPRange")
+local nextWPHeadingHUD = get_param_handle("nextWPHeadingHUD")
+
+local HEADING = get_param_handle("HEADING")
+
 local LCP_CoordLAT = get_param_handle("LCP_LAT")
 local LCP_CoordLON = get_param_handle("LCP_LON")
 
@@ -37,6 +45,12 @@ local LON_DECIMALMINUTES = get_param_handle("LON_DECIMALMINUTES")
 local PULLUPQUE = get_param_handle("PULLUPQUE")
 local PULLMORE  = get_param_handle("PULLMORE")
 
+
+local M_TO_NMI = .000539956803
+
+
+local prevSteerCMDRange = 0
+local steerCMDRangeTimer = 2
 
 local degrees = 0
 local minutes = 0
@@ -239,6 +253,39 @@ function update()
 
 	loadWaypoints(get_mission_route())
 
+
+	local steerCMDHeading
+
+	if get_param_handle("NumberOfPriorityTargets"):get() >= 1 then
+		steerCMDType:set(4) -- 0: none, 1: WP, 2: LP, 3: TP, 4: RDR
+
+		if get_param_handle("RADAR_MODE"):get() == 3 then
+			steerCMDRange:set(get_param_handle("RADAR_STT_RANGE"):get() * M_TO_NMI)
+		else
+			steerCMDRange:set(get_param_handle("PRIORITY_CONTACT_01_RANGE"):get() * M_TO_NMI)
+		end
+
+		-- steerCMDHeading = math.deg(get_param_handle("PRIORITY_CONTACT_01_relHdg"):get()) + 90 --AZIMUTH, heading, relHdg
+		-- get_param_handle("tester3"):set(steerCMDHeading)
+	else
+		steerCMDType:set(1)
+		steerCMDRange:set(nextWPRange:get())
+		steerCMDHeading = nextWPHeadingHUD:get()
+	end
+
+	get_param_handle("steerCMDHUDHeadingScale"):set(clampToRect(steerCMDHeading, 0, 13.75, 1, HEADING:get(), 0))
+
+	if steerCMDRangeTimer >= 2 then
+		get_param_handle("steerCMDRangeVel"):set((prevSteerCMDRange - steerCMDRange:get()) / steerCMDRangeTimer)
+		prevSteerCMDRange = steerCMDRange:get()
+
+		steerCMDRangeTimer = 0
+	else
+		steerCMDRangeTimer = steerCMDRangeTimer + updateTimeStep
+	end
+
+
+
 	local selfVelL, selfVelV, selfVelH = baseData.getSelfAirspeed()
 	local distIn30s = math.sqrt(selfVelH^2 + selfVelL^2) * 30
 	get_param_handle("CDVelvec"):set(distIn30s / get_param_handle("CDScale"):get() * 1.725)
@@ -323,7 +370,7 @@ function loadWaypoints(missionRoute)
 
 
 		if i == selectedWP:get() then
-			get_param_handle("nextWPRange"):set(waypoints[i].distance:get() * .000539956803)
+			nextWPRange:set(waypoints[i].distance:get() * M_TO_NMI)
 			local az = -math.atan2(dx, dy)
 			local el = math.atan((waypoints[i].altitude:get() - baseData.getBarometricAltitude()) / waypoints[i].distance:get()) - baseData.getPitch()
 
@@ -339,25 +386,25 @@ function loadWaypoints(missionRoute)
 			get_param_handle("nextWPHUDClamped"):set(clamped and 1 or 0)
 			get_param_handle("nextWPHUDClampText"):set(math.sqrt(math.deg(fAz)^2 + math.deg(fEl)^2))
 
-			if get_param_handle("nextWPRange"):get() < .1 and #missionRoute >= i + 1 then
+			if nextWPRange:get() < .1 and #missionRoute >= i + 1 then
 				selectedWP:set(selectedWP:get() + 1)
 			end
 
 			get_param_handle("nextWPName"):set(waypoints[i].name:get())
 			get_param_handle("nextWPHeading"):set(az)
 
-			local selfHDG
-			if get_param_handle("headingMode"):get() == 1 then
-				selfHDG = 360 - math.deg(baseData.getHeading())
-			else
-				selfHDG = math.deg(baseData.getMagneticHeading())
-			end
+			local selfHDG = HEADING:get()
+			-- if get_param_handle("headingMode"):get() == 1 then
+				-- selfHDG = 360 - math.deg(baseData.getHeading())
+			-- else
+				-- selfHDG = math.deg(baseData.getMagneticHeading())
+			-- end
 
 			get_param_handle("nextWPType"):set(waypoints[i].type:get())
 
 			-- TODO: WP info on CD and mach fix on CD, correct types for every wp, (pressing T on UCP changes current W to T), W scrolls through W, T scrolls through T, L scrolls though L, change landing mode keybind.
-			get_param_handle("nextWPHeadingClampedHUD"):set(clampToRect(selfHDG - math.deg(az), 0, 14, 1, selfHDG, 0))
-			get_param_handle("nextWPHeadingHUD"):set(selfHDG - math.deg(az))
+			get_param_handle("nextWPHeadingClampedHUD"):set(clampToRect(selfHDG - math.deg(az), 0, 13.75, 1, selfHDG, 0))
+			nextWPHeadingHUD:set(selfHDG - math.deg(az))
 		end
 	end
 

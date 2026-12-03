@@ -78,6 +78,7 @@ APUEMGYRunningLight.parameter_name	= "APUEMGY_RUNNING_LIGHT"
 -------------------------------------------------------
 --Instrument Panel
 -------------------------------------------------------
+-- TODO: Fix airbrake light
 SpeedBrakeInd	            	= CreateGauge("parameter")  
 SpeedBrakeInd.arg_number     	= 2036                      
 SpeedBrakeInd.input          	= {0,1}                     
