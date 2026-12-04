@@ -186,6 +186,9 @@ join(res.keyCommands,{
 {down = keys.S3RadarElevationUp, up = keys.S3STOP, name = _('Radar Elevation Up (S3)'),  category = _('Throttle'), _("SHC")},
 {down = keys.S3RadarElevationDown, up = keys.S3STOP, name = _('Radar Elevation Down (S3)'),  category = _('Throttle'), _("SHC")},
 
+{down = keys.S6RadarScaleZoomIn, name = _('Radar Scale Zoom In (S6 Forward)'),  category = _('Throttle'), _("SHC")},
+{down = keys.S6RadarScaleZoomOut, name = _('Radar Scale Zoom Out (S6 Aft)'),  category = _('Throttle'), _("SHC")},
+
 {down = keys.S8RadarWidth, name = _('Radar Scan Width (S8)'),  category = _('Throttle'), _("SHC")},
 
 {down = keys.S2DogfightUp, name = _('ACM Vertical Scan (S2 Up)'),  category = _('Throttle'), _("SHC")},

@@ -349,7 +349,7 @@ for i = -60, 115, 5 do
 		distanceMarkerNum.parent_element = distanceMarker.name
 		distanceMarkerNum.value          = tostring(j)
 		distanceMarkerNum.formats        = {"%s"}
-		distanceMarkerNum.element_params = {"RDRFullRange"}
+		distanceMarkerNum.element_params = {"CDMapFullRange"}
 		distanceMarkerNum.controllers    = {{"parameter_in_range", 0, controllerRange[1], controllerRange[2]}}
 		AddRWRElement2(distanceMarkerNum)
 	end

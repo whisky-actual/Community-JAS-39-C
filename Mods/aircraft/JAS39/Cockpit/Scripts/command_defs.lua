@@ -663,6 +663,9 @@ keys = {
 	
 	S1PriorityStep = __custom_counter(),
 	
+	S6RadarScaleZoomIn = __custom_counter(),
+	S6RadarScaleZoomOut = __custom_counter(),
+
 	S11Lock = __custom_counter(),
 	
 	S3RadarElevationUp = __custom_counter(),
@@ -719,7 +722,7 @@ SHC = {
 	SHC5LockSwitchH1 = __custom_counter(),
 	SHC5LockSwitchH2 = __custom_counter(),
 
-	SHC6CycleRadarScale = __custom_counter(),
+	
 
 	-- SHC7RadarSend = __custom_counter(),
 
